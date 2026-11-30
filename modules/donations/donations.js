@@ -3,30 +3,46 @@ const db = require("../../database");
 const { ensureAuthenticated } = require("../auth/auth");
 const SettingsService = require("../../services/settingsService");
 const logger = require("../../services/logger");
+const matchesServiceToken = require("../../shared/serviceToken");
 
 const router = express.Router();
 
-router.post("/", ensureAuthenticated, express.json(), (req, res) => {
-    const username = req.user.display_name || req.user.login;
-    const { amount, message } = req.body;
-    if (!amount || amount <= 0) return res.status(400).json({ error: "Monto invalido" });
-    db.run("INSERT INTO donations (username, amount, message) VALUES (?, ?, ?)", [username, amount, message || null], function(err) {
-        if (err) return res.status(500).json({ success: false });
+function recordDonation(res, next, { userId = null, name, amount, message, status }) {
+    const columns = db.legacyDonationUsername ? ", username" : "";
+    const values = [userId, name, amount, message || null, status];
+    if (db.legacyDonationUsername) values.push(name);
+    db.run(`INSERT INTO donations (user_id, donor_name, amount, message, status${columns})
+        VALUES (?, ?, ?, ?, ?${db.legacyDonationUsername ? ", ?" : ""})`, values, function (err) {
+        if (err) return next(err);
         res.json({ success: true, id: this.lastID });
     });
+}
+
+function validAmount(amount) {
+    return (typeof amount === "number" || typeof amount === "string") &&
+        Number.isFinite(Number(amount)) && Number(amount) > 0;
+}
+
+router.post("/", ensureAuthenticated, (req, res, next) => {
+    const { amount, message } = req.body || {};
+    if (!validAmount(amount) || (message != null && typeof message !== "string")) {
+        return res.status(400).json({ error: "Donación inválida" });
+    }
+    recordDonation(res, next, { userId: req.user.user_id, name: req.user.display_name || req.user.login,
+        amount: Number(amount), message, status: "pending" });
 });
 
-router.get("/my", ensureAuthenticated, (req, res) => {
-    const username = req.user.display_name || req.user.login;
-    db.all("SELECT * FROM donations WHERE username = ? ORDER BY created_at DESC", [username], (err, rows) => {
-        if (err) return res.status(500).json([]);
+router.get("/my", ensureAuthenticated, (req, res, next) => {
+    db.all("SELECT * FROM donations WHERE user_id = ? ORDER BY created_at DESC", [req.user.user_id], (err, rows) => {
+        if (err) return next(err);
         res.json(rows);
     });
 });
 
-router.get("/recent", (req, res) => {
-    db.all("SELECT id, username, donor_name, amount, message, created_at FROM donations WHERE status='completed' ORDER BY created_at DESC LIMIT 10", [], (err, rows) => {
-        if (err) return res.status(500).json([]);
+router.get("/recent", (req, res, next) => {
+    db.all(`SELECT id, donor_name AS username, donor_name, amount, message, created_at
+        FROM donations WHERE status='completed' ORDER BY created_at DESC LIMIT 10`, (err, rows) => {
+        if (err) return next(err);
         res.json(rows);
     });
 });
@@ -44,12 +60,18 @@ router.get("/goal", async (req, res) => {
     }
 });
 
-router.post("/webhook", express.json(), (req, res) => {
-    const { donor_name, amount, message } = req.body;
-    db.run("INSERT INTO donations (donor_name, amount, message) VALUES (?, ?, ?)", [donor_name || "Anonimo", parseFloat(amount), message || null], function(err) {
-        if (err) return res.status(500).json({ success: false });
-        res.json({ success: true, id: this.lastID });
-    });
+router.post("/webhook", (req, res, next) => {
+    if (!matchesServiceToken(process.env.DONATIONS_WEBHOOK_TOKEN, req.get("X-Donations-Token"))) {
+        return res.status(401).json({ error: "No autorizado" });
+    }
+    const { donor_name, amount, message } = req.body || {};
+    if (!validAmount(amount) ||
+        (donor_name != null && typeof donor_name !== "string") ||
+        (message != null && typeof message !== "string")) {
+        return res.status(400).json({ error: "Donación inválida" });
+    }
+    recordDonation(res, next, { name: donor_name || "Anónimo", amount: Number(amount),
+        message, status: "completed" });
 });
 
 module.exports = router;

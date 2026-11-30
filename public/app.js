@@ -1,3 +1,8 @@
+function escapeHtml(value) {
+    const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return String(value).replace(/[&<>"']/g, character => entities[character]);
+}
+
 // ============================================
 // Mango Hub - SPA Router & Module Loader
 // ============================================
@@ -276,14 +281,14 @@ const MangoHub = (function () {
             <div class="dashboard-page">
                 <div class="welcome-banner">
                     <h2>
-                        🥭 Hola, ${currentUser.display_name || currentUser.login || "Usuario"}
+                        🥭 Hola, ${escapeHtml(currentUser.display_name || currentUser.login || "Usuario")}
                     </h2>
                     <div class="welcome-meta">
                         <span>
-                            <img src="${currentUser.avatar || ""}" class="welcome-avatar" alt="Avatar" onerror="this.style.display='none'">
-                            <span>${currentUser.display_name || currentUser.login || "Usuario"}</span>
+                            <img src="${escapeHtml(currentUser.avatar || "")}" class="welcome-avatar" alt="Avatar" onerror="this.style.display='none'">
+                            <span>${escapeHtml(currentUser.display_name || currentUser.login || "Usuario")}</span>
                         </span>
-                        <span class="role-badge">${role}</span>
+                        <span class="role-badge">${escapeHtml(role)}</span>
                         <span>🕒 Último acceso: ${formatDate(currentUser.last_login)}</span>
                     </div>
                 </div>
@@ -341,10 +346,10 @@ const MangoHub = (function () {
                 <div class="giveaway-widget active">
                     <div class="giveaway-widget-header">
                         <span class="giveaway-widget-icon">🎁</span>
-                        <h3>${g.title}</h3>
+                        <h3>${escapeHtml(g.title)}</h3>
                     </div>
                     <div class="giveaway-widget-body">
-                        <p>${g.description || "¡Participa por este increíble premio!"}</p>
+                        <p>${escapeHtml(g.description || "¡Participa por este increíble premio!")}</p>
                         ${hasEntered
                             ? `<button class="btn btn-success" disabled>✅ ¡Ya estás participando! 🎟️</button>`
                             : `<button class="btn btn-primary" id="giveawayEnterBtn">🎟️ Participar en el Sorteo</button>`
@@ -402,12 +407,12 @@ const MangoHub = (function () {
                 <div class="module-header"><h2>👤 Perfil</h2></div>
                 <div class="module-content">
                     <div class="info-card" style="text-align:center;">
-                        <img src="${currentUser.avatar || ""}" 
+                        <img src="${escapeHtml(currentUser.avatar || "")}"
                              style="width:100px;height:100px;border-radius:50%;border:3px solid #9146FF;object-fit:cover;margin-bottom:12px;"
                              onerror="this.style.display='none'">
-                        <h3 style="font-size:22px;margin-bottom:6px;">${currentUser.display_name || currentUser.login || "Usuario"}</h3>
-                        <p class="role-badge" style="display:inline-block;margin-bottom:10px;">${currentUser.role || "FOLLOWER"}</p>
-                        <p style="color:#64748b;font-size:14px;">@${currentUser.login || ""}</p>
+                        <h3 style="font-size:22px;margin-bottom:6px;">${escapeHtml(currentUser.display_name || currentUser.login || "Usuario")}</h3>
+                        <p class="role-badge" style="display:inline-block;margin-bottom:10px;">${escapeHtml(currentUser.role || "FOLLOWER")}</p>
+                        <p style="color:#64748b;font-size:14px;">@${escapeHtml(currentUser.login || "")}</p>
                     </div>
                     <div class="info-card">
                         <h4>📅 Información</h4>
@@ -612,7 +617,7 @@ const MangoHub = (function () {
                 <div class="module-content">
                     <div class="info-card">
                         <h4>🎯 Meta de la Comunidad</h4>
-                        <p style="color:#94a3b8;margin-bottom:8px;">${goal.title || "Meta de la Comunidad"}</p>
+                        <p style="color:#94a3b8;margin-bottom:8px;">${escapeHtml(goal.title || "Meta de la Comunidad")}</p>
                         <div style="background:#1e293b;border-radius:10px;height:24px;overflow:hidden;border:1px solid #334155;">
                             <div id="goalBar" style="background:linear-gradient(90deg,#fbbf24,#f59e0b);height:100%;width:0%;transition:width .5s ease;"></div>
                         </div>
@@ -635,19 +640,29 @@ const MangoHub = (function () {
             if (!donations.length) {
                 container.innerHTML = '<p style="color:#64748b;">No hay donaciones recientes</p>';
             } else {
-                let html = '<ul style="list-style:none;padding:0;">';
+                const list = document.createElement("ul");
+                list.style.cssText = "list-style:none;padding:0";
                 donations.forEach(d => {
-                    const name = d.donor_name || d.username || "Anónimo";
-                    const msg = d.message ? `<div style="color:#94a3b8;font-size:13px;margin-top:4px;">${d.message}</div>` : "";
-                    html += `<li style="padding:10px 0;border-bottom:1px solid #334155;">
-                        <div style="display:flex;justify-content:space-between;">
-                            <strong>${name}</strong>
-                            <span style="color:#fbbf24;font-weight:600;">$${parseFloat(d.amount).toFixed(2)}</span>
-                        </div>${msg}
-                    </li>`;
+                    const item = document.createElement("li");
+                    item.style.cssText = "padding:10px 0;border-bottom:1px solid #334155";
+                    const line = document.createElement("div");
+                    line.style.cssText = "display:flex;justify-content:space-between";
+                    const name = document.createElement("strong");
+                    name.textContent = d.donor_name || d.username || "Anónimo";
+                    const amount = document.createElement("span");
+                    amount.style.cssText = "color:#fbbf24;font-weight:600";
+                    amount.textContent = `$${parseFloat(d.amount).toFixed(2)}`;
+                    line.append(name, amount);
+                    item.append(line);
+                    if (d.message) {
+                        const message = document.createElement("div");
+                        message.style.cssText = "color:#94a3b8;font-size:13px;margin-top:4px";
+                        message.textContent = d.message;
+                        item.append(message);
+                    }
+                    list.append(item);
                 });
-                html += '</ul>';
-                container.innerHTML = html;
+                container.replaceChildren(list);
             }
         } catch (e) { console.error(e); }
     }
@@ -819,7 +834,7 @@ const MangoHub = (function () {
                     const data = await r.json();
                     if (!r.ok) {
                         if (!firstError) firstError = data.error;
-                        msgEl.innerHTML = `<div class="alert alert-error">❌ ${firstError}</div>`;
+                        msgEl.innerHTML = `<div class="alert alert-error">❌ ${escapeHtml(firstError)}</div>`;
                     }
                 } catch (err) {
                     if (!firstError) firstError = "Error de conexión";
@@ -869,8 +884,8 @@ const MangoHub = (function () {
         try {
             const res = await fetch("/api/voice/settings");
             const data = await res.json();
-            slider.value = data.volume || 1;
-            volValue.textContent = data.volume || 1;
+            slider.value = data.volume ?? 1;
+            volValue.textContent = data.volume ?? 1;
         } catch (e) {}
         slider.oninput = async function () {
             volValue.textContent = this.value;
@@ -933,8 +948,8 @@ const MangoHub = (function () {
                 <div style="margin-bottom:20px;">
                     <h5 style="color:var(--color-text-secondary);margin-bottom:10px;">🎲 Sorteo Activo</h5>
                     <div style="background:var(--color-background);border-radius:var(--radius-medium);padding:15px;border:1px solid var(--color-border);">
-                        <h4 style="color:var(--color-secondary);margin-bottom:8px;">${g.title}</h4>
-                        <p style="color:var(--color-text-secondary);font-size:14px;margin-bottom:12px;">${g.description || "Sin descripción"}</p>
+                        <h4 style="color:var(--color-secondary);margin-bottom:8px;">${escapeHtml(g.title)}</h4>
+                        <p style="color:var(--color-text-secondary);font-size:14px;margin-bottom:12px;">${escapeHtml(g.description || "Sin descripción")}</p>
                         <p style="color:var(--color-info);font-weight:600;margin-bottom:12px;">👥 ${entryCount} participante(s)</p>
                         <button class="btn btn-danger" id="giveawayPickBtn" style="width:100%;">🎲 Elegir Ganador Aleatorio</button>
                     </div>
@@ -960,8 +975,8 @@ const MangoHub = (function () {
             html += `<ul style="list-style:none;padding:0;">`;
             pastWinners.forEach(w => {
                 html += `<li style="padding:8px 0;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;">
-                    <span>🏆 <strong>${w.winner_name || "Anónimo"}</strong></span>
-                    <span style="color:var(--color-text-muted);font-size:12px;">${w.title || "Sorteo"} • ${formatDate(w.created_at)}</span>
+                    <span>🏆 <strong>${escapeHtml(w.winner_name || "Anónimo")}</strong></span>
+                    <span style="color:var(--color-text-muted);font-size:12px;">${escapeHtml(w.title || "Sorteo")} • ${formatDate(w.created_at)}</span>
                 </li>`;
             });
             html += `</ul>`;
@@ -1018,7 +1033,7 @@ const MangoHub = (function () {
                     content: `<div style="text-align:center;padding:20px;">
                         <div style="font-size:48px;margin-bottom:15px;">🎁</div>
                         <p style="font-size:20px;margin-bottom:10px;">El ganador es:</p>
-                        <p style="font-size:28px;font-weight:bold;color:var(--color-secondary);margin-bottom:15px;">${result.winner_name}</p>
+                        <p style="font-size:28px;font-weight:bold;color:var(--color-secondary);margin-bottom:15px;">${escapeHtml(result.winner_name)}</p>
                         <p style="color:var(--color-text-secondary);">¡Felicidades! El sorteo ha sido completado.</p>
                     </div>`,
                     onClose: () => renderGiveawayManager()

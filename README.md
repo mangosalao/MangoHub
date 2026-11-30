@@ -27,14 +27,14 @@ Mango Hub es un sistema modular que integra múltiples servicios para la comunid
 
 1. Instalar dependencias:
 ```bash
-npm install
+npm ci
 ```
 
 2. Configurar variables de entorno en `.env`:
 ```
 TWITCH_CLIENT_ID=tu_client_id
 TWITCH_CLIENT_SECRET=tu_client_secret
-SESSION_SECRET=tu_secret
+SESSION_SECRET=secreto_aleatorio_de_al_menos_32_bytes
 BASE_URL=http://localhost:3000
 ```
 
@@ -47,6 +47,8 @@ npm start
 ```
 http://localhost:3000
 ```
+
+Usa Node 20 (20.17 o posterior dentro de esa versión) y ejecuta `npm test` para validar cambios. Consulta [la auditoría de fase 1](docs/PHASE-1.md) para configurar HTTPS, OBS y persistencia.
 
 ## 🏗️ Arquitectura
 
@@ -78,7 +80,7 @@ Mango Hub
 - `GET /auth/twitch` - Iniciar sesión con Twitch
 - `GET /auth/twitch/callback` - Callback de Twitch OAuth
 - `GET /auth/profile` - Obtener perfil del usuario autenticado
-- `GET /auth/logout` - Cerrar sesión
+- `POST /auth/logout` - Cerrar sesión
 
 ### Mango Voice
 - `POST /api/voice/upload` - Subir audio

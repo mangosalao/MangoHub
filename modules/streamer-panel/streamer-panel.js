@@ -21,7 +21,7 @@ router.get("/stats", (req, res) => {
             (SELECT COUNT(*) FROM users WHERE role='SUBSCRIBER') as subscribers,
             (SELECT COUNT(*) FROM users WHERE role='STREAMER') as streamers,
             (SELECT COUNT(*) FROM donations) as total_donations,
-            (SELECT COALESCE(SUM(amount), 0) FROM donations) as total_donated,
+            (SELECT COALESCE(SUM(amount), 0) FROM donations WHERE status = 'completed') as total_donated,
             (SELECT COUNT(*) FROM guild_requests WHERE status='pending') as pending_guild_requests
     `, [], (err, row) => {
         if (err) return res.status(500).json({ error: "Error al obtener estadísticas" });
@@ -51,7 +51,7 @@ router.post("/users/role", express.json(), (req, res) => {
 
 // Obtener cola completa de audios
 router.get("/queue", (req, res) => {
-    db.all(`SELECT * FROM audios ORDER BY id DESC`, [], (err, rows) => {
+    db.all(`SELECT id, username, filename, status, is_anonymous, created_at FROM audios ORDER BY id DESC`, [], (err, rows) => {
         if (err) return res.status(500).json([]);
         res.json(rows);
     });

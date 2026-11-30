@@ -216,7 +216,8 @@ body {
 
 <script>
 
-const socket = io();
+const token = new URLSearchParams(location.hash.slice(1)).get("token");
+const socket = io({ auth: { token } });
 
 const player =
     document.getElementById(
@@ -289,7 +290,8 @@ async function finishCurrentAudio() {
             "/api/voice/mark-played/" +
             currentAudio.id,
             {
-                method: "POST"
+                method: "POST",
+                headers: { "X-OBS-Token": token || "" }
             }
         );
 

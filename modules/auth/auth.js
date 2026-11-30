@@ -16,12 +16,12 @@ function configureAuth() {
                 clientID: process.env.TWITCH_CLIENT_ID,
                 clientSecret: process.env.TWITCH_CLIENT_SECRET,
                 callbackURL: `${process.env.BASE_URL}/auth/twitch/callback`,
-                scope: ["user:read:email"]
+                scope: ["user:read:email"],
+                state: true
             },
             async (accessToken, refreshToken, profile, done) => {
                 try {
                     const twitchId = profile.id;
-                    const login = profile.login || "";
 
                     // 1. Buscar o crear usuario en la BD
                     const existingUser = await UserService.findByTwitchId(twitchId);
@@ -45,30 +45,25 @@ function configureAuth() {
                 } catch (err) {
                     logger.error("AUTH", "Error en autenticación: " + err.message);
                     if (err.status) logger.debug("AUTH", "Twitch status: " + err.status);
-                    if (err.body) logger.debug("AUTH", "Twitch response: " + JSON.stringify(err.body));
                     return done(err);
                 }
             }
         )
     );
 
-    passport.serializeUser((user, done) => {
+    passport.serializeUser((user, done) => done(null, user.twitch_id));
+    passport.deserializeUser(async (saved, done) => {
         try {
-            logger.info("AUTH", "serializeUser llamado para user_id=" + user.user_id);
-        } catch (e) {}
-        done(null, {
-            user_id: user.user_id,
-            twitch_id: user.twitch_id,
-            role: user.role
-        });
+            const twitchId = typeof saved === "string" ? saved : saved.twitch_id;
+            const user = await UserService.findByTwitchId(twitchId);
+            if (!user) return done(null, false);
+            const { id, twitch_id, role, login, display_name } = user;
+            done(null, { user_id: id, twitch_id, role, login, display_name });
+        } catch (err) {
+            done(err);
+        }
     });
 
-    passport.deserializeUser((user, done) => {
-        try {
-            logger.info("AUTH", "deserializeUser llamado para user_id=" + user.user_id);
-        } catch (e) {}
-        done(null, user);
-    });
 }
 
 // ─── Middleware: verificar autenticación ───
@@ -232,9 +227,11 @@ router.get("/profile", async (req, res) => {
 });
 
 // Cerrar sesión
-router.get("/logout", (req, res) => {
-    req.logout(() => {
-        res.redirect("/");
+router.post("/logout", (req, res, next) => {
+    req.session.destroy((err) => {
+        if (err) return next(err);
+        res.clearCookie("connect.sid");
+        res.redirect(303, "/");
     });
 });
 

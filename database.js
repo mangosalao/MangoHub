@@ -1,6 +1,6 @@
 const sqlite3 = require("sqlite3").verbose();
 
-const db = new sqlite3.Database("mangohub.db");
+const db = new sqlite3.Database(process.env.MANGOHUB_DB_PATH || "mangohub.db");
 
 db.serialize(() => {
 
@@ -36,21 +36,6 @@ db.serialize(() => {
         )
     `);
 
-    // Migrar tablas antiguas si existen con esquema viejo
-    // Añadir description si no existe
-    db.all(`PRAGMA table_info(settings)`, [], (err, cols) => {
-        if (err) return;
-        const hasDescription = cols.some(c => c.name === "description");
-        const hasUpdatedAt = cols.some(c => c.name === "updated_at");
-
-        if (!hasDescription) {
-            db.run(`ALTER TABLE settings ADD COLUMN description TEXT DEFAULT ''`, () => {});
-        }
-        if (!hasUpdatedAt) {
-            db.run(`ALTER TABLE settings ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP`, () => {});
-        }
-    });
-
     // Tabla de audios (Mango Voice)
     db.run(`
         CREATE TABLE IF NOT EXISTS audios (
@@ -62,15 +47,6 @@ db.serialize(() => {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     `);
-
-    // Migrar audios antiguas para agregar is_anonymous si falta
-    db.all(`PRAGMA table_info(audios)`, [], (err, cols) => {
-        if (err) return;
-        const hasIsAnonymous = cols.some(c => c.name === "is_anonymous");
-        if (!hasIsAnonymous) {
-            db.run(`ALTER TABLE audios ADD COLUMN is_anonymous INTEGER DEFAULT 0`, () => {});
-        }
-    });
 
     // Tabla de donaciones
     db.run(`
@@ -84,29 +60,6 @@ db.serialize(() => {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     `);
-
-    // Migrar tabla donations para agregar user_id y donor_name si faltan
-    db.all(`PRAGMA table_info(donations)`, [], (err, cols) => {
-        if (err) return;
-        const colNames = cols.map(c => c.name);
-        if (!colNames.includes("user_id")) {
-            db.run(`ALTER TABLE donations ADD COLUMN user_id INTEGER`, () => {});
-        }
-        if (!colNames.includes("donor_name")) {
-            db.run(`ALTER TABLE donations ADD COLUMN donor_name TEXT`, () => {});
-        }
-    });
-
-    // Insertar configuraciones por defecto si no existen
-    const defaultSettings = [
-        ["GUILD_INVITE_URL", "https://discord.gg/xmangosalao", "URL de invitación al bot/gremio de Discord"],
-        ["COMMUNITY_GOAL_TITLE", "Meta de Micrófono Nuevo", "Título de la meta de la comunidad"],
-        ["COMMUNITY_GOAL_TARGET", "100.00", "Monto objetivo de la meta"],
-        ["COMMUNITY_GOAL_CURRENT", "0.00", "Monto actual recaudado"]
-    ];
-    defaultSettings.forEach(([key, value, desc]) => {
-        db.run(`INSERT OR IGNORE INTO settings (key, value, description) VALUES (?, ?, ?)`, [key, value, desc], () => {});
-    });
 
     // Tabla de solicitudes al gremio
     db.run(`
@@ -156,5 +109,53 @@ db.serialize(() => {
     `);
 
 });
+
+function run(sql) {
+    return new Promise((resolve, reject) => {
+        db.run(sql, (err) => err ? reject(err) : resolve());
+    });
+}
+
+function tableColumns(table) {
+    return new Promise((resolve, reject) => {
+        db.all(`PRAGMA table_info(${table})`, (err, columns) => {
+            if (err) return reject(err);
+            resolve(new Set(columns.map(column => column.name)));
+        });
+    });
+}
+
+db.ready = Promise.all([tableColumns("settings"), tableColumns("audios"), tableColumns("donations")])
+    .then(async ([settings, audios, donations]) => {
+        if (!donations.has("user_id")) await run("ALTER TABLE donations ADD COLUMN user_id INTEGER");
+        if (!donations.has("donor_name")) await run("ALTER TABLE donations ADD COLUMN donor_name TEXT");
+        if (!donations.has("status")) await run("ALTER TABLE donations ADD COLUMN status TEXT DEFAULT 'completed'");
+        db.legacyDonationUsername = donations.has("username");
+        if (db.legacyDonationUsername) {
+            await run("UPDATE donations SET donor_name = username WHERE donor_name IS NULL");
+        }
+        if (!settings.has("description")) {
+            await run("ALTER TABLE settings ADD COLUMN description TEXT DEFAULT ''");
+        }
+        if (!settings.has("updated_at")) {
+            await run("ALTER TABLE settings ADD COLUMN updated_at DATETIME");
+            await run("UPDATE settings SET updated_at = CURRENT_TIMESTAMP WHERE updated_at IS NULL");
+        }
+        if (!audios.has("is_anonymous")) {
+            await run("ALTER TABLE audios ADD COLUMN is_anonymous INTEGER DEFAULT 0");
+        }
+        if (!audios.has("owner_twitch_id")) {
+            await run("ALTER TABLE audios ADD COLUMN owner_twitch_id TEXT");
+        }
+        await run(`
+            CREATE TRIGGER IF NOT EXISTS count_voice_upload AFTER INSERT ON audios
+            WHEN NEW.owner_twitch_id IS NOT NULL
+            BEGIN
+                INSERT INTO daily_voice_limits (twitch_id, date, count)
+                VALUES (NEW.owner_twitch_id, date('now'), 1)
+                ON CONFLICT(twitch_id, date) DO UPDATE SET count = count + 1;
+            END
+        `);
+    });
 
 module.exports = db;
