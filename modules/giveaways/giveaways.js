@@ -85,6 +85,7 @@ router.post("/pick-winner", requireStreamer, requestedId, (req, res, next) => {
         if (err) return next(err);
         if (!giveaway) return res.status(404).json({ error: "El sorteo ya no está abierto o no tiene participantes" });
         req.app.locals.broadcastAlert("Ganador del sorteo", `${giveaway.winner_name} · ${giveaway.title}`);
+        req.app.locals.announceInChat?.(`🎉 ¡${giveaway.winner_name} ganó el sorteo «${giveaway.title}»! ¡Felicidades!`);
         res.json({ success: true, winner_name: giveaway.winner_name, giveaway_id: giveaway.id });
     });
 });

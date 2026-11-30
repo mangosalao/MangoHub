@@ -7,6 +7,7 @@ const logger = require("../../services/logger");
 const router = express.Router();
 router.use(requireStreamer);
 const { namePattern, createChatResponder } = require("./responder");
+const { createChatOutbound } = require("./outbound");
 
 router.get("/commands", (req, res, next) => {
     db.all("SELECT name, reply FROM chat_commands ORDER BY name", (err, commands) => {
@@ -48,10 +49,12 @@ function startChatbot(app) {
         return;
     }
 
+    const outbound = createChatOutbound(channel);
+    app.locals.announceInChat = (message) => outbound.announce(message);
     const respond = createChatResponder(login, channel, name => new Promise((resolve, reject) => {
         db.get("SELECT reply FROM chat_commands WHERE name = ?", [name],
             (err, row) => err ? reject(err) : resolve(row?.reply));
-    }));
+    }), outbound);
     let retryDelay = 5000;
 
     function connect() {
@@ -94,15 +97,17 @@ function startChatbot(app) {
                 } else if (authenticated && !joined && /^:\S+ 366 /.test(line)) {
                     clearTimeout(joinTimeout);
                     joined = true;
+                    outbound.attach(send);
                     retryDelay = 5000;
                     app.locals.chatbotStatus = "connected";
                 } else if (joined) {
-                    respond(line, send).catch(() => logger.error("CHATBOT", "No se pudo consultar el comando"));
+                    respond(line).catch(() => logger.error("CHATBOT", "No se pudo consultar el comando"));
                 }
             }
         });
         socket.on("error", () => logger.warn("CHATBOT", "Se interrumpió la conexión con Twitch"));
         socket.once("close", () => {
+            outbound.detach();
             clearTimeout(joinTimeout);
             if (rejected) return;
             app.locals.chatbotStatus = "reconnecting";

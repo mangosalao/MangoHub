@@ -26,11 +26,11 @@ function signedSession(sid) {
 }
 
 async function startServer(cwd) {
-    const server = spawn(process.execPath, [serverPath], {
+    const server = spawn(process.execPath, ["--require", path.join(cwd, "fake-twitch.cjs"), serverPath], {
         cwd,
         env: { ...process.env, SESSION_SECRET: secret, OBS_CONTROL_TOKEN: obsToken,
             DONATIONS_WEBHOOK_TOKEN: webhookToken, TWITCH_CLIENT_ID: "test", TWITCH_CLIENT_SECRET: "test",
-            TWITCH_BOT_LOGIN: "", TWITCH_BOT_TOKEN: "", TWITCH_BOT_CHANNEL: "",
+            TWITCH_BOT_LOGIN: "mangobot", TWITCH_BOT_TOKEN: "fakeToken", TWITCH_BOT_CHANNEL: "canal",
             BASE_URL: "http://localhost:3000", NODE_ENV: "test", PORT: "0", MANGOHUB_DB_PATH: "test.db" }
     });
     const exited = once(server, "exit");
@@ -56,6 +56,24 @@ async function startServer(cwd) {
 
 test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (t) => {
     const dir = await fs.mkdtemp(path.join(tmpdir(), "mangohub-"));
+    await fs.writeFile(path.join(dir, "fake-twitch.cjs"), `
+        const tls = require("node:tls");
+        const { EventEmitter } = require("node:events");
+        const fs = require("node:fs");
+        tls.connect = () => {
+            const socket = new EventEmitter();
+            socket.writable = true;
+            socket.setEncoding = () => {};
+            socket.setTimeout = () => {};
+            socket.write = (line) => {
+                if (line.startsWith("NICK ")) socket.emit("data", ":tmi.twitch.tv 001 mangobot :Welcome\\r\\n");
+                if (line.startsWith("JOIN ")) socket.emit("data", ":tmi.twitch.tv 366 mangobot #canal :End\\r\\n");
+                if (line.startsWith("PRIVMSG ")) fs.appendFileSync("twitch-chat.log", line);
+            };
+            setImmediate(() => socket.emit("secureConnect"));
+            return socket;
+        };
+    `);
     const db = new sqlite.Database(path.join(dir, "test.db"));
     let server;
     t.after(async () => {
@@ -93,6 +111,7 @@ test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (
             method: "POST", headers: { "X-Donations-Token": webhookToken, "Content-Type": "application/json" },
             body: JSON.stringify({ amount: 5, donor_name: "Prueba" })
         })).status, 200);
+        assert.match(await fs.readFile(path.join(dir, "twitch-chat.log"), "utf8"), /PRIVMSG #canal :.*Gracias por la donación, Prueba/);
     });
 
     await run(db, "INSERT INTO users (twitch_id, login, role) VALUES ('123', 'tester', 'STREAMER')");
@@ -202,6 +221,9 @@ test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (
             const published = (await alert)[0];
             assert.equal(published.title, "Ganador del sorteo");
             assert.match(published.message, /tester/);
+            const chat = await fs.readFile(path.join(dir, "twitch-chat.log"), "utf8");
+            assert.equal(chat.split("\r\n").filter(line => /PRIVMSG #canal :.*tester ganó el sorteo/.test(line)).length, 1);
+            assert.doesNotMatch(chat, /Alerta de prueba/);
             const history = await readActive();
             assert.equal(history.active, false);
             assert.equal(history.past_winners[0].winner_name, "tester");
@@ -224,7 +246,7 @@ test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (
         server = await startServer(dir);
         const afterRestart = await (await request(route, { headers: { cookie } })).json();
         assert.deepEqual(afterRestart, {
-            status: "disabled", commands: [{ name: "!reglas", reply: "Respeta a la comunidad" }]
+            status: "connected", commands: [{ name: "!reglas", reply: "Respeta a la comunidad" }]
         });
         assert.equal((await request(route + "/!reglas", { method: "DELETE", headers: { cookie } })).status, 204);
         assert.deepEqual((await (await request(route, { headers: { cookie } })).json()).commands, []);

@@ -65,6 +65,8 @@ En **Panel Streamer → Gestionar comandos del chatbot** puedes guardar, editar 
 
 Para conectar al bot, configura `TWITCH_BOT_LOGIN` y `TWITCH_BOT_CHANNEL` con los nombres de usuario en minúsculas y `TWITCH_BOT_TOKEN` con un token de usuario de la cuenta del bot que incluya `chat:read` y `chat:edit`. Reinicia MangoHub. El bot se conecta por IRC con TLS al canal configurado y envía como máximo una respuesta cada 3 segundos. Si Twitch rechaza las credenciales, actualiza el token y reinicia. Consulta [IRC de Twitch](https://dev.twitch.tv/docs/chat/irc/) para los permisos y el transporte.
 
+En el chat público, la misma cuenta del bot anuncia al ganador del sorteo y agradece las donaciones que el webhook autorizado registra como completadas. El agradecimiento publica el nombre del donante y omite el importe y el mensaje de la donación. La prueba manual aparece en OBS. Los anuncios de chat se envían en vivo cuando el bot está conectado y comparten el límite de envío con los comandos.
+
 ## 🏗️ Arquitectura
 
 ```

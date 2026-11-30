@@ -7,13 +7,17 @@ const matchesServiceToken = require("../../shared/serviceToken");
 
 const router = express.Router();
 
-function recordDonation(res, next, { userId = null, name, amount, message, status }) {
+function recordDonation(req, res, next, { userId = null, name, amount, message, status }) {
     const columns = db.legacyDonationUsername ? ", username" : "";
     const values = [userId, name, amount, message || null, status];
     if (db.legacyDonationUsername) values.push(name);
     db.run(`INSERT INTO donations (user_id, donor_name, amount, message, status${columns})
         VALUES (?, ?, ?, ?, ?${db.legacyDonationUsername ? ", ?" : ""})`, values, function (err) {
         if (err) return next(err);
+        if (status === "completed") {
+            req.app.locals.broadcastAlert("Nueva donación", `¡Gracias por el apoyo, ${name}!`);
+            req.app.locals.announceInChat?.(`💛 ¡Gracias por la donación, ${name}!`);
+        }
         res.json({ success: true, id: this.lastID });
     });
 }
@@ -28,7 +32,7 @@ router.post("/", ensureAuthenticated, (req, res, next) => {
     if (!validAmount(amount) || (message != null && typeof message !== "string")) {
         return res.status(400).json({ error: "Donación inválida" });
     }
-    recordDonation(res, next, { userId: req.user.user_id, name: req.user.display_name || req.user.login,
+    recordDonation(req, res, next, { userId: req.user.user_id, name: req.user.display_name || req.user.login,
         amount: Number(amount), message, status: "pending" });
 });
 
@@ -70,7 +74,7 @@ router.post("/webhook", (req, res, next) => {
         (message != null && typeof message !== "string")) {
         return res.status(400).json({ error: "Donación inválida" });
     }
-    recordDonation(res, next, { name: donor_name || "Anónimo", amount: Number(amount),
+    recordDonation(req, res, next, { name: donor_name || "Anónimo", amount: Number(amount),
         message, status: "completed" });
 });
 
