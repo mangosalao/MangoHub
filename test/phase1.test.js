@@ -98,6 +98,7 @@ test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (
     });
     await run(db, "CREATE TABLE settings (key TEXT UNIQUE, value TEXT NOT NULL)");
     await run(db, "INSERT INTO settings VALUES ('volume', '0.25')");
+    await run(db, "INSERT INTO settings VALUES ('RETIRED_OPTION', 'historical value')");
     server = await startServer(dir);
     const request = (route, options) => fetch(server.address + route, { redirect: "manual", ...options });
 
@@ -323,6 +324,24 @@ test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (
         assert.equal((await request(fileUrl, { headers: { cookie: other } })).status, 404);
         assert.equal((await request(fileUrl, { headers: { cookie } })).headers.get("content-type"), "audio/webm");
         assert.equal((await fs.readdir(path.join(dir, "channel-audio"))).length, 2);
+    });
+
+    await t.test("Discord conserva su enlace y la configuración solo expone opciones activas", async () => {
+        const headers = { cookie, "Content-Type": "application/json" };
+        const invite = "https://discord.gg/testing";
+        const update = (key, value) => request("/api/settings", {
+            method: "PUT", headers, body: JSON.stringify({ key, value })
+        });
+        assert.equal((await update("DISCORD_INVITE_URL", invite)).status, 200);
+        const settings = await (await request("/api/settings", { headers })).json();
+        assert.equal(settings.DISCORD_INVITE_URL.value, invite);
+        assert.equal(Object.hasOwn(settings, "RETIRED_OPTION"), false);
+        assert.equal((await update("RETIRED_OPTION", "updated")).status, 400);
+        assert.equal((await (await request("/api/discord/invite", { headers })).json()).invite_url, invite);
+        assert.equal((await request("/api/discord/join", { headers })).headers.get("location"), invite);
+        const stats = await request("/api/streamer/stats", { headers });
+        assert.equal(stats.status, 200);
+        assert.equal((await stats.json()).total_users, 2);
     });
 
     await t.test("cerrar sesión invalida la cookie anterior", async () => {

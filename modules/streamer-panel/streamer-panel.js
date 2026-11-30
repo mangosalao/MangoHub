@@ -21,8 +21,7 @@ router.get("/stats", (req, res) => {
             (SELECT COUNT(*) FROM users WHERE role='SUBSCRIBER') as subscribers,
             (SELECT COUNT(*) FROM users WHERE role='STREAMER') as streamers,
             (SELECT COUNT(*) FROM donations) as total_donations,
-            (SELECT COALESCE(SUM(amount), 0) FROM donations WHERE status = 'completed') as total_donated,
-            (SELECT COUNT(*) FROM guild_requests WHERE status='pending') as pending_guild_requests
+            (SELECT COALESCE(SUM(amount), 0) FROM donations WHERE status = 'completed') as total_donated
     `, [], (err, row) => {
         if (err) return res.status(500).json({ error: "Error al obtener estadísticas" });
         res.json(row);
@@ -62,26 +61,6 @@ router.get("/donations", (req, res) => {
     db.all(`SELECT * FROM donations ORDER BY created_at DESC`, [], (err, rows) => {
         if (err) return res.status(500).json([]);
         res.json(rows);
-    });
-});
-
-// Obtener solicitudes del gremio
-router.get("/guild-requests", (req, res) => {
-    db.all(`SELECT * FROM guild_requests ORDER BY created_at DESC`, [], (err, rows) => {
-        if (err) return res.status(500).json([]);
-        res.json(rows);
-    });
-});
-
-// Aprobar/rechazar solicitud del gremio
-router.post("/guild-requests/:id", express.json(), (req, res) => {
-    const { status } = req.body;
-    if (!["approved", "rejected"].includes(status)) {
-        return res.status(400).json({ error: "Estado inválido" });
-    }
-    db.run(`UPDATE guild_requests SET status = ? WHERE id = ?`, [status, req.params.id], (err) => {
-        if (err) return res.status(500).json({ error: "Error al actualizar solicitud" });
-        res.json({ success: true });
     });
 });
 

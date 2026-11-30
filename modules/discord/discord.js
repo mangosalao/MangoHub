@@ -9,7 +9,7 @@ router.get("/invite", ensureAuthenticated, async (req, res) => {
     const inviteUrl = await SettingsService.get("DISCORD_INVITE_URL");
     res.json({
         invite_url: inviteUrl,
-        message: "Únete al Discord oficial de la comunidad de xMangoSalao"
+        message: "Únete al Discord de la comunidad"
     });
 });
 

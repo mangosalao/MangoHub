@@ -24,7 +24,6 @@ const mangoVoice = require("./modules/mango-voice/mango-voice");
 const profileModule = require("./modules/profile/profile");
 const donationsModule = require("./modules/donations/donations");
 const discordModule = require("./modules/discord/discord");
-const guildModule = require("./modules/guild/guild");
 const streamerPanel = require("./modules/streamer-panel/streamer-panel");
 const settingsModule = require("./modules/settings/settings");
 const chatbotModule = require("./modules/chatbot/chatbot");
@@ -115,9 +114,6 @@ app.use("/api/donations", donationsModule);
 
 // ─── Rutas de Discord ───
 app.use("/api/discord", discordModule);
-
-// ─── Rutas del gremio ───
-app.use("/api/guild", guildModule);
 
 // ─── Rutas del panel de streamer ───
 app.use("/api/streamer", streamerPanel);

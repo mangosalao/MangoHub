@@ -40,11 +40,6 @@ const MangoHub = (function () {
             icon: "💬",
             render: renderDiscord
         },
-        guild: {
-            label: "Gremio",
-            icon: "⚔️",
-            render: renderGuild
-        },
         settings: {
             label: "Configuración",
             icon: "🛠",
@@ -221,7 +216,6 @@ const MangoHub = (function () {
                 "Mango Voice": "mango-voice",
                 "Donaciones": "donations",
                 "Discord": "discord",
-                "Gremio": "guild",
                 "Configuración": "settings",
                 "Panel Streamer": "streamer-panel"
             };
@@ -305,7 +299,6 @@ const MangoHub = (function () {
             "mango-voice": "Envía audios al streamer",
             donations: "Apoya al canal con donaciones",
             discord: "Únete al Discord oficial de la comunidad",
-            guild: "Solicita ingreso al gremio oficial",
             "streamer-panel": "Administra Mango Voice, usuarios y estadísticas"
         };
         return descs[key] || "";
@@ -676,7 +669,7 @@ const MangoHub = (function () {
                 <div class="module-content">
                     <div class="info-card" style="text-align:center;">
                         <div style="font-size:80px;margin-bottom:20px;">💬</div>
-                        <h3 style="font-size:24px;margin-bottom:15px;">Discord Oficial de xMangoSalao</h3>
+                        <h3 style="font-size:24px;margin-bottom:15px;">Discord de la comunidad</h3>
                         <p style="color:#94a3b8;margin-bottom:25px;">Únete a la comunidad en Discord.</p>
                         <button class="btn btn-twitch-purple" id="discordBtn" style="font-size:18px;padding:16px 40px;">🚀 Unirse al Discord</button>
                     </div>
@@ -685,37 +678,6 @@ const MangoHub = (function () {
             </div>
         `;
         document.getElementById("discordBtn").onclick = () => window.open("/api/discord/join", "_blank");
-    }
-
-    // ─── Gremio ───
-    async function renderGuild() {
-        const content = document.getElementById("mainContent");
-        let guildInviteUrl = "https://discord.gg/xmangosalao";
-        try {
-            const settingsRes = await fetch("/api/settings");
-            const settings = await settingsRes.json();
-            if (settings.GUILD_INVITE_URL && settings.GUILD_INVITE_URL.value) {
-                guildInviteUrl = settings.GUILD_INVITE_URL.value;
-            }
-        } catch (e) { console.error(e); }
-
-        content.innerHTML = `
-            <div class="module-page">
-                <div class="module-header"><h2>⚔️ Gremio Mango Born</h2></div>
-                <div class="module-content">
-                    <div class="info-card" style="text-align:center;">
-                        <div style="font-size:80px;margin-bottom:20px;">⚔️</div>
-                        <h3 style="font-size:24px;margin-bottom:15px;">Gremio Mango Born</h3>
-                        <p style="color:#94a3b8;margin-bottom:5px;">🎮 Albion Online</p>
-                        <p style="color:#94a3b8;margin-bottom:25px;">El gremio oficial de la comunidad de xMangoSalao</p>
-                        <p style="color:#94a3b8;margin-bottom:25px;">Únete a nuestro gremio mediante el sistema de registro automático en Discord.</p>
-                        <button class="btn btn-primary" id="guildJoinBtn" style="font-size:18px;padding:16px 40px;">🚀 Unirse al Gremio</button>
-                    </div>
-                    <div class="info-card"><h4>📋 Requisitos</h4><ul><li>Ser parte activa de la comunidad.</li><li>Seguir las reglas del gremio.</li></ul></div>
-                </div>
-            </div>
-        `;
-        document.getElementById("guildJoinBtn").onclick = () => window.open(guildInviteUrl, "_blank");
     }
 
     // ─── Configuración ───
@@ -737,7 +699,7 @@ const MangoHub = (function () {
                     <div class="info-card"><h4>🔗 Enlaces</h4>
                         <div class="form-grid">
                             <div class="form-group">
-                                <label for="setting-DISCORD_INVITE_URL">Discord Invite URL</label>
+                                <label for="setting-DISCORD_INVITE_URL">Enlace de invitación de Discord</label>
                                 <input type="url" id="setting-DISCORD_INVITE_URL" data-key="DISCORD_INVITE_URL">
                             </div>
                             <div class="form-group">
@@ -759,29 +721,6 @@ const MangoHub = (function () {
                             <div class="form-group">
                                 <label for="setting-MANGO_VOICE_MAX_SECONDS">Duración máxima (segundos)</label>
                                 <input type="number" id="setting-MANGO_VOICE_MAX_SECONDS" data-key="MANGO_VOICE_MAX_SECONDS">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="info-card"><h4>⚔️ Gremio</h4>
-                        <div class="form-grid">
-                            <div class="form-group">
-                                <label for="setting-GUILD_NAME">Nombre del Gremio</label>
-                                <input type="text" id="setting-GUILD_NAME" data-key="GUILD_NAME">
-                            </div>
-                            <div class="form-group">
-                                <label for="setting-GUILD_GAME">Juego</label>
-                                <input type="text" id="setting-GUILD_GAME" data-key="GUILD_GAME">
-                            </div>
-                            <div class="form-group">
-                                <label for="setting-GUILD_INVITE_URL">Guild Invite / Bot URL</label>
-                                <input type="url" id="setting-GUILD_INVITE_URL" data-key="GUILD_INVITE_URL">
-                            </div>
-                            <div class="form-group">
-                                <label for="setting-GUILD_OPEN">Aceptar solicitudes</label>
-                                <select id="setting-GUILD_OPEN" data-key="GUILD_OPEN">
-                                    <option value="true">Sí</option>
-                                    <option value="false">No</option>
-                                </select>
                             </div>
                         </div>
                     </div>
@@ -860,7 +799,6 @@ const MangoHub = (function () {
                         <div class="stat-box"><div class="stat-value" id="statAudios">-</div><div class="stat-label">Total Audios</div></div>
                         <div class="stat-box"><div class="stat-value" id="statPending">-</div><div class="stat-label">Pendientes</div></div>
                         <div class="stat-box"><div class="stat-value" id="statDonated">-</div><div class="stat-label">Donado Total</div></div>
-                        <div class="stat-box"><div class="stat-value" id="statGuild">-</div><div class="stat-label">Sol. Gremio</div></div>
                     </div>
                     <div class="info-card">
                         <h4>🔊 Volumen Global</h4>
@@ -905,7 +843,6 @@ const MangoHub = (function () {
             document.getElementById("statAudios").textContent = s.total_audios || 0;
             document.getElementById("statPending").textContent = s.pending_audios || 0;
             document.getElementById("statDonated").textContent = "$" + (parseFloat(s.total_donated) || 0).toFixed(2);
-            document.getElementById("statGuild").textContent = s.pending_guild_requests || 0;
         } catch (e) {}
 
         const testAlertButton = document.getElementById("testAlertBtn");

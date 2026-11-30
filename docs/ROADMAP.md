@@ -11,7 +11,7 @@ Una plataforma funcional para la comunidad de xMangoSalao, con autenticación Tw
 2. **Entorno reproducible:** documentar Node 20, variables de entorno y persistencia; scripts de pruebas y validación; despliegue Linux.
 3. **Twitch y chatbot:** conexión OAuth, tokens seguros, cliente IRC, comandos y cooldowns, reconexión y pruebas de integración.
 4. **Tiempo real y OBS:** contratos de eventos, Socket.IO, controles de overlays y flujo completo de Mango Voice.
-5. **Panel y comunidad:** navegación coherente, CRUD de comandos, perfiles, sorteos, Discord y solicitudes del gremio.
+5. **Panel y comunidad:** navegación coherente, CRUD de comandos, perfiles, sorteos y Discord.
 6. **Lanzamiento:** pruebas end-to-end, HTTPS, copias de seguridad, monitoreo y documentación.
 
 ## Criterios de aceptación por fase

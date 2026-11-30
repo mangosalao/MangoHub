@@ -11,7 +11,7 @@ La auditoría parte de `5e86842` en `development/mangohub-rebuild`. El punto de 
 | OBS | La cola, el audio actual y la descarga de archivos conservan acceso de lectura público. El token de OBS autoriza el control de reproducción por Socket.IO y el marcado por HTTP. |
 | Panel, configuración y sorteos | El panel y los cambios globales requieren `STREAMER`. Los usuarios autenticados pueden consultar y participar en sorteos. Usuarios, configuración y sorteos se guardan en SQLite. |
 | Donaciones | La API permite enviar un registro pendiente con sesión. El webhook con token registra entradas completadas. Las vistas públicas muestran solo entradas completadas. |
-| Discord y gremio | La invitación de Discord y los trámites de gremio usan sesión. Las solicitudes se guardan en SQLite y el streamer las revisa desde el panel. |
+| Discord | Los usuarios autenticados pueden acceder a la invitación de la comunidad. |
 
 ## Configuración al actualizar
 

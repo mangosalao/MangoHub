@@ -8,7 +8,9 @@ const router = express.Router();
 router.get("/", ensureAuthenticated, requireStreamer, async (req, res) => {
     try {
         const settings = await SettingsService.getAll();
-        res.json(settings);
+        const active = Object.entries(settings).filter(([key]) =>
+            key === "volume" || Object.hasOwn(SettingsService.DEFAULTS, key));
+        res.json(Object.fromEntries(active));
     } catch (err) {
         console.error("Error en GET /api/settings:", err);
         res.status(500).json({ error: "Error al obtener configuración" });
@@ -26,7 +28,7 @@ router.put("/", ensureAuthenticated, requireStreamer, express.json(), async (req
 
         // Verificar si la clave existe en defaults
         const defaults = SettingsService.DEFAULTS;
-        if (defaults[key]) {
+        if (Object.hasOwn(defaults, key)) {
             await SettingsService.set(key, value);
             res.json({ success: true, key, value });
         } else {

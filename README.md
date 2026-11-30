@@ -2,7 +2,7 @@
 
 **Plataforma oficial de la comunidad de Twitch de xMangoSalao**
 
-Mango Hub es un sistema modular que integra múltiples servicios para la comunidad, incluyendo envío de audios (Mango Voice), donaciones, Discord, y gestión de gremio.
+Mango Hub es un sistema modular que integra múltiples servicios para la comunidad, incluyendo envío de audios (Mango Voice), donaciones y Discord.
 
 ## 📋 Módulos
 
@@ -15,15 +15,14 @@ Mango Hub es un sistema modular que integra múltiples servicios para la comunid
 | **Chatbot** | Comandos de Twitch para un canal, configurables desde el panel |
 | **Alertas** | Overlay de OBS con prueba manual y anuncio de ganadores |
 | **Discord** | Enlace al Discord oficial de la comunidad |
-| **Gremio Mango Born** | Solicitud de ingreso al gremio oficial |
 | **Panel Streamer** | Administración completa del sistema (solo STREAMER) |
 
 ## 🎭 Roles
 
 | Rol | Permisos |
 |-----|----------|
-| **FOLLOWER** | 1 Mango Voice/día, donaciones, Discord, solicitar gremio |
-| **SUBSCRIBER** | Mango Voice ilimitados, donaciones, Discord, contacto directo, solicitar gremio |
+| **FOLLOWER** | 1 Mango Voice/día, donaciones, Discord |
+| **SUBSCRIBER** | Mango Voice ilimitados, donaciones, Discord, contacto directo |
 | **STREAMER** | Acceso completo, administración, estadísticas |
 
 ## 🚀 Inicio rápido
@@ -89,7 +88,6 @@ Mango Hub
 │   ├── mango-voice/       # Sistema de audios
 │   ├── donations/         # Donaciones
 │   ├── discord/           # Integración Discord
-│   ├── guild/             # Gremio Mango Born
 │   └── streamer-panel/    # Panel de administración
 ├── public/
 │   ├── index.html         # Dashboard principal
@@ -133,19 +131,12 @@ Mango Hub
 - `GET /api/discord/invite` - Enlace de invitación
 - `GET /api/discord/join` - Redirigir al Discord
 
-### Gremio
-- `POST /api/guild/request` - Solicitar ingreso
-- `GET /api/guild/my-request` - Estado de solicitud
-- `GET /api/guild/info` - Información del gremio
-
 ### Panel Streamer (solo STREAMER)
 - `GET /api/streamer/stats` - Estadísticas completas
 - `GET /api/streamer/users` - Lista de usuarios
 - `POST /api/streamer/users/role` - Actualizar rol
 - `GET /api/streamer/queue` - Cola completa
 - `GET /api/streamer/donations` - Todas las donaciones
-- `GET /api/streamer/guild-requests` - Solicitudes del gremio
-- `POST /api/streamer/guild-requests/:id` - Aprobar/rechazar solicitud
 
 ## 📦 Tecnologías
 

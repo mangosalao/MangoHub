@@ -83,18 +83,6 @@ db.serialize(() => {
         )
     `);
 
-    // Tabla de solicitudes al gremio
-    db.run(`
-        CREATE TABLE IF NOT EXISTS guild_requests (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT NOT NULL,
-            twitch_id TEXT NOT NULL,
-            message TEXT,
-            status TEXT DEFAULT 'pending',
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )
-    `);
-
     // Tabla de límites diarios de Mango Voice
     db.run(`
         CREATE TABLE IF NOT EXISTS daily_voice_limits (
