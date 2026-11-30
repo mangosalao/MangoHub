@@ -10,6 +10,7 @@ logs/
 
 # Directorio de subidas de audio
 uploads/
+channel-audio/
 
 # Dependencias
 node_modules/

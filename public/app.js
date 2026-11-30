@@ -1,3 +1,8 @@
+function escapeHtml(value) {
+    const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return String(value).replace(/[&<>"']/g, character => entities[character]);
+}
+
 // ============================================
 // Mango Hub - SPA Router & Module Loader
 // ============================================
@@ -35,11 +40,6 @@ const MangoHub = (function () {
             icon: "💬",
             render: renderDiscord
         },
-        guild: {
-            label: "Gremio",
-            icon: "⚔️",
-            render: renderGuild
-        },
         settings: {
             label: "Configuración",
             icon: "🛠",
@@ -62,7 +62,7 @@ const MangoHub = (function () {
 
         window.addEventListener("popstate", handleNavigation);
 
-        document.querySelectorAll(".nav-link").forEach(link => {
+        document.querySelectorAll(".nav-link[data-module]").forEach(link => {
             link.addEventListener("click", function (e) {
                 e.preventDefault();
                 navigateTo(this.dataset.module);
@@ -216,7 +216,6 @@ const MangoHub = (function () {
                 "Mango Voice": "mango-voice",
                 "Donaciones": "donations",
                 "Discord": "discord",
-                "Gremio": "guild",
                 "Configuración": "settings",
                 "Panel Streamer": "streamer-panel"
             };
@@ -276,14 +275,14 @@ const MangoHub = (function () {
             <div class="dashboard-page">
                 <div class="welcome-banner">
                     <h2>
-                        🥭 Hola, ${currentUser.display_name || currentUser.login || "Usuario"}
+                        🥭 Hola, ${escapeHtml(currentUser.display_name || currentUser.login || "Usuario")}
                     </h2>
                     <div class="welcome-meta">
                         <span>
-                            <img src="${currentUser.avatar || ""}" class="welcome-avatar" alt="Avatar" onerror="this.style.display='none'">
-                            <span>${currentUser.display_name || currentUser.login || "Usuario"}</span>
+                            <img src="${escapeHtml(currentUser.avatar || "")}" class="welcome-avatar" alt="Avatar" onerror="this.style.display='none'">
+                            <span>${escapeHtml(currentUser.display_name || currentUser.login || "Usuario")}</span>
                         </span>
-                        <span class="role-badge">${role}</span>
+                        <span class="role-badge">${escapeHtml(role)}</span>
                         <span>🕒 Último acceso: ${formatDate(currentUser.last_login)}</span>
                     </div>
                 </div>
@@ -300,7 +299,6 @@ const MangoHub = (function () {
             "mango-voice": "Envía audios al streamer",
             donations: "Apoya al canal con donaciones",
             discord: "Únete al Discord oficial de la comunidad",
-            guild: "Solicita ingreso al gremio oficial",
             "streamer-panel": "Administra Mango Voice, usuarios y estadísticas"
         };
         return descs[key] || "";
@@ -341,10 +339,10 @@ const MangoHub = (function () {
                 <div class="giveaway-widget active">
                     <div class="giveaway-widget-header">
                         <span class="giveaway-widget-icon">🎁</span>
-                        <h3>${g.title}</h3>
+                        <h3>${escapeHtml(g.title)}</h3>
                     </div>
                     <div class="giveaway-widget-body">
-                        <p>${g.description || "¡Participa por este increíble premio!"}</p>
+                        <p>${escapeHtml(g.description || "¡Participa por este increíble premio!")}</p>
                         ${hasEntered
                             ? `<button class="btn btn-success" disabled>✅ ¡Ya estás participando! 🎟️</button>`
                             : `<button class="btn btn-primary" id="giveawayEnterBtn">🎟️ Participar en el Sorteo</button>`
@@ -378,7 +376,7 @@ const MangoHub = (function () {
                     const res = await fetch("/api/giveaways/enter", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({})
+                        body: JSON.stringify({ giveaway_id: data.giveaway.id })
                     });
                     const result = await res.json();
                     if (result.success) {
@@ -402,12 +400,12 @@ const MangoHub = (function () {
                 <div class="module-header"><h2>👤 Perfil</h2></div>
                 <div class="module-content">
                     <div class="info-card" style="text-align:center;">
-                        <img src="${currentUser.avatar || ""}" 
+                        <img src="${escapeHtml(currentUser.avatar || "")}"
                              style="width:100px;height:100px;border-radius:50%;border:3px solid #9146FF;object-fit:cover;margin-bottom:12px;"
                              onerror="this.style.display='none'">
-                        <h3 style="font-size:22px;margin-bottom:6px;">${currentUser.display_name || currentUser.login || "Usuario"}</h3>
-                        <p class="role-badge" style="display:inline-block;margin-bottom:10px;">${currentUser.role || "FOLLOWER"}</p>
-                        <p style="color:#64748b;font-size:14px;">@${currentUser.login || ""}</p>
+                        <h3 style="font-size:22px;margin-bottom:6px;">${escapeHtml(currentUser.display_name || currentUser.login || "Usuario")}</h3>
+                        <p class="role-badge" style="display:inline-block;margin-bottom:10px;">${escapeHtml(currentUser.role || "FOLLOWER")}</p>
+                        <p style="color:#64748b;font-size:14px;">@${escapeHtml(currentUser.login || "")}</p>
                     </div>
                     <div class="info-card">
                         <h4>📅 Información</h4>
@@ -612,7 +610,7 @@ const MangoHub = (function () {
                 <div class="module-content">
                     <div class="info-card">
                         <h4>🎯 Meta de la Comunidad</h4>
-                        <p style="color:#94a3b8;margin-bottom:8px;">${goal.title || "Meta de la Comunidad"}</p>
+                        <p style="color:#94a3b8;margin-bottom:8px;">${escapeHtml(goal.title || "Meta de la Comunidad")}</p>
                         <div style="background:#1e293b;border-radius:10px;height:24px;overflow:hidden;border:1px solid #334155;">
                             <div id="goalBar" style="background:linear-gradient(90deg,#fbbf24,#f59e0b);height:100%;width:0%;transition:width .5s ease;"></div>
                         </div>
@@ -635,19 +633,29 @@ const MangoHub = (function () {
             if (!donations.length) {
                 container.innerHTML = '<p style="color:#64748b;">No hay donaciones recientes</p>';
             } else {
-                let html = '<ul style="list-style:none;padding:0;">';
+                const list = document.createElement("ul");
+                list.style.cssText = "list-style:none;padding:0";
                 donations.forEach(d => {
-                    const name = d.donor_name || d.username || "Anónimo";
-                    const msg = d.message ? `<div style="color:#94a3b8;font-size:13px;margin-top:4px;">${d.message}</div>` : "";
-                    html += `<li style="padding:10px 0;border-bottom:1px solid #334155;">
-                        <div style="display:flex;justify-content:space-between;">
-                            <strong>${name}</strong>
-                            <span style="color:#fbbf24;font-weight:600;">$${parseFloat(d.amount).toFixed(2)}</span>
-                        </div>${msg}
-                    </li>`;
+                    const item = document.createElement("li");
+                    item.style.cssText = "padding:10px 0;border-bottom:1px solid #334155";
+                    const line = document.createElement("div");
+                    line.style.cssText = "display:flex;justify-content:space-between";
+                    const name = document.createElement("strong");
+                    name.textContent = d.donor_name || d.username || "Anónimo";
+                    const amount = document.createElement("span");
+                    amount.style.cssText = "color:#fbbf24;font-weight:600";
+                    amount.textContent = `$${parseFloat(d.amount).toFixed(2)}`;
+                    line.append(name, amount);
+                    item.append(line);
+                    if (d.message) {
+                        const message = document.createElement("div");
+                        message.style.cssText = "color:#94a3b8;font-size:13px;margin-top:4px";
+                        message.textContent = d.message;
+                        item.append(message);
+                    }
+                    list.append(item);
                 });
-                html += '</ul>';
-                container.innerHTML = html;
+                container.replaceChildren(list);
             }
         } catch (e) { console.error(e); }
     }
@@ -661,7 +669,7 @@ const MangoHub = (function () {
                 <div class="module-content">
                     <div class="info-card" style="text-align:center;">
                         <div style="font-size:80px;margin-bottom:20px;">💬</div>
-                        <h3 style="font-size:24px;margin-bottom:15px;">Discord Oficial de xMangoSalao</h3>
+                        <h3 style="font-size:24px;margin-bottom:15px;">Discord de la comunidad</h3>
                         <p style="color:#94a3b8;margin-bottom:25px;">Únete a la comunidad en Discord.</p>
                         <button class="btn btn-twitch-purple" id="discordBtn" style="font-size:18px;padding:16px 40px;">🚀 Unirse al Discord</button>
                     </div>
@@ -670,37 +678,6 @@ const MangoHub = (function () {
             </div>
         `;
         document.getElementById("discordBtn").onclick = () => window.open("/api/discord/join", "_blank");
-    }
-
-    // ─── Gremio ───
-    async function renderGuild() {
-        const content = document.getElementById("mainContent");
-        let guildInviteUrl = "https://discord.gg/xmangosalao";
-        try {
-            const settingsRes = await fetch("/api/settings");
-            const settings = await settingsRes.json();
-            if (settings.GUILD_INVITE_URL && settings.GUILD_INVITE_URL.value) {
-                guildInviteUrl = settings.GUILD_INVITE_URL.value;
-            }
-        } catch (e) { console.error(e); }
-
-        content.innerHTML = `
-            <div class="module-page">
-                <div class="module-header"><h2>⚔️ Gremio Mango Born</h2></div>
-                <div class="module-content">
-                    <div class="info-card" style="text-align:center;">
-                        <div style="font-size:80px;margin-bottom:20px;">⚔️</div>
-                        <h3 style="font-size:24px;margin-bottom:15px;">Gremio Mango Born</h3>
-                        <p style="color:#94a3b8;margin-bottom:5px;">🎮 Albion Online</p>
-                        <p style="color:#94a3b8;margin-bottom:25px;">El gremio oficial de la comunidad de xMangoSalao</p>
-                        <p style="color:#94a3b8;margin-bottom:25px;">Únete a nuestro gremio mediante el sistema de registro automático en Discord.</p>
-                        <button class="btn btn-primary" id="guildJoinBtn" style="font-size:18px;padding:16px 40px;">🚀 Unirse al Gremio</button>
-                    </div>
-                    <div class="info-card"><h4>📋 Requisitos</h4><ul><li>Ser parte activa de la comunidad.</li><li>Seguir las reglas del gremio.</li></ul></div>
-                </div>
-            </div>
-        `;
-        document.getElementById("guildJoinBtn").onclick = () => window.open(guildInviteUrl, "_blank");
     }
 
     // ─── Configuración ───
@@ -722,7 +699,7 @@ const MangoHub = (function () {
                     <div class="info-card"><h4>🔗 Enlaces</h4>
                         <div class="form-grid">
                             <div class="form-group">
-                                <label for="setting-DISCORD_INVITE_URL">Discord Invite URL</label>
+                                <label for="setting-DISCORD_INVITE_URL">Enlace de invitación de Discord</label>
                                 <input type="url" id="setting-DISCORD_INVITE_URL" data-key="DISCORD_INVITE_URL">
                             </div>
                             <div class="form-group">
@@ -744,29 +721,6 @@ const MangoHub = (function () {
                             <div class="form-group">
                                 <label for="setting-MANGO_VOICE_MAX_SECONDS">Duración máxima (segundos)</label>
                                 <input type="number" id="setting-MANGO_VOICE_MAX_SECONDS" data-key="MANGO_VOICE_MAX_SECONDS">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="info-card"><h4>⚔️ Gremio</h4>
-                        <div class="form-grid">
-                            <div class="form-group">
-                                <label for="setting-GUILD_NAME">Nombre del Gremio</label>
-                                <input type="text" id="setting-GUILD_NAME" data-key="GUILD_NAME">
-                            </div>
-                            <div class="form-group">
-                                <label for="setting-GUILD_GAME">Juego</label>
-                                <input type="text" id="setting-GUILD_GAME" data-key="GUILD_GAME">
-                            </div>
-                            <div class="form-group">
-                                <label for="setting-GUILD_INVITE_URL">Guild Invite / Bot URL</label>
-                                <input type="url" id="setting-GUILD_INVITE_URL" data-key="GUILD_INVITE_URL">
-                            </div>
-                            <div class="form-group">
-                                <label for="setting-GUILD_OPEN">Aceptar solicitudes</label>
-                                <select id="setting-GUILD_OPEN" data-key="GUILD_OPEN">
-                                    <option value="true">Sí</option>
-                                    <option value="false">No</option>
-                                </select>
                             </div>
                         </div>
                     </div>
@@ -819,7 +773,7 @@ const MangoHub = (function () {
                     const data = await r.json();
                     if (!r.ok) {
                         if (!firstError) firstError = data.error;
-                        msgEl.innerHTML = `<div class="alert alert-error">❌ ${firstError}</div>`;
+                        msgEl.innerHTML = `<div class="alert alert-error">❌ ${escapeHtml(firstError)}</div>`;
                     }
                 } catch (err) {
                     if (!firstError) firstError = "Error de conexión";
@@ -845,7 +799,6 @@ const MangoHub = (function () {
                         <div class="stat-box"><div class="stat-value" id="statAudios">-</div><div class="stat-label">Total Audios</div></div>
                         <div class="stat-box"><div class="stat-value" id="statPending">-</div><div class="stat-label">Pendientes</div></div>
                         <div class="stat-box"><div class="stat-value" id="statDonated">-</div><div class="stat-label">Donado Total</div></div>
-                        <div class="stat-box"><div class="stat-value" id="statGuild">-</div><div class="stat-label">Sol. Gremio</div></div>
                     </div>
                     <div class="info-card">
                         <h4>🔊 Volumen Global</h4>
@@ -859,6 +812,13 @@ const MangoHub = (function () {
                         </div>
                     </div>
                     <div style="margin-top:20px;">
+                        <h4>Alertas de OBS</h4>
+                        <a href="/overlay/alerts.html" target="_blank" rel="noopener">Abrir overlay de alertas</a>
+                        <button type="button" class="btn btn-primary" id="testAlertBtn">Enviar alerta de prueba</button>
+                        <p id="testAlertStatus" role="status"></p>
+                    </div>
+                    <div style="margin-top:20px;">
+                        <a href="/admin/chatbot.html" class="btn btn-primary">Gestionar comandos del chatbot</a>
                         <a href="/admin/admin.html" class="btn btn-primary">Abrir Panel Completo →</a>
                     </div>
                 </div>
@@ -869,8 +829,8 @@ const MangoHub = (function () {
         try {
             const res = await fetch("/api/voice/settings");
             const data = await res.json();
-            slider.value = data.volume || 1;
-            volValue.textContent = data.volume || 1;
+            slider.value = data.volume ?? 1;
+            volValue.textContent = data.volume ?? 1;
         } catch (e) {}
         slider.oninput = async function () {
             volValue.textContent = this.value;
@@ -883,9 +843,21 @@ const MangoHub = (function () {
             document.getElementById("statAudios").textContent = s.total_audios || 0;
             document.getElementById("statPending").textContent = s.pending_audios || 0;
             document.getElementById("statDonated").textContent = "$" + (parseFloat(s.total_donated) || 0).toFixed(2);
-            document.getElementById("statGuild").textContent = s.pending_guild_requests || 0;
         } catch (e) {}
 
+        const testAlertButton = document.getElementById("testAlertBtn");
+        const testAlertStatus = document.getElementById("testAlertStatus");
+        testAlertButton.onclick = async () => {
+            testAlertButton.disabled = true;
+            try {
+                const response = await fetch("/api/alerts/test", { method: "POST" });
+                testAlertStatus.textContent = response.ok ? "Alerta enviada al overlay" : "Error al enviar la alerta";
+            } catch {
+                testAlertStatus.textContent = "Error de conexión";
+            } finally {
+                testAlertButton.disabled = false;
+            }
+        };
         renderGiveawayManager();
     }
 
@@ -895,17 +867,10 @@ const MangoHub = (function () {
         if (!container) return;
 
         let activeData = null;
-        let entryCount = 0;
 
         try {
             const res = await fetch("/api/giveaways/active");
             activeData = await res.json();
-        } catch (e) { console.error(e); }
-
-        try {
-            const res2 = await fetch("/api/giveaways/count");
-            const countData = await res2.json();
-            entryCount = countData.count || 0;
         } catch (e) { console.error(e); }
 
         let html = "";
@@ -916,13 +881,13 @@ const MangoHub = (function () {
                 <h5 style="color:var(--color-text-secondary);margin-bottom:10px;">➕ Lanzar Nuevo Sorteo</h5>
                 <div class="form-group">
                     <label for="giveawayTitle">Título del Premio</label>
-                    <input type="text" id="giveawayTitle" class="input" placeholder="Ej: Suscripción de 1 mes">
+                    <input type="text" maxlength="100" id="giveawayTitle" class="input" placeholder="Ej: Suscripción de 1 mes">
                 </div>
                 <div class="form-group">
                     <label for="giveawayDesc">Descripción / Reglas</label>
-                    <textarea id="giveawayDesc" class="textarea" placeholder="Describe el premio y las reglas..."></textarea>
+                    <textarea maxlength="1000" id="giveawayDesc" class="textarea" placeholder="Describe el premio y las reglas..."></textarea>
                 </div>
-                <button class="btn btn-primary" id="giveawayCreateBtn" style="margin-top:10px;">🚀 Lanzar Nuevo Sorteo</button>
+                <button class="btn btn-primary" id="giveawayCreateBtn" ${activeData?.active ? "disabled" : ""} style="margin-top:10px;">🚀 Lanzar Nuevo Sorteo</button>
             </div>
         `;
 
@@ -933,10 +898,10 @@ const MangoHub = (function () {
                 <div style="margin-bottom:20px;">
                     <h5 style="color:var(--color-text-secondary);margin-bottom:10px;">🎲 Sorteo Activo</h5>
                     <div style="background:var(--color-background);border-radius:var(--radius-medium);padding:15px;border:1px solid var(--color-border);">
-                        <h4 style="color:var(--color-secondary);margin-bottom:8px;">${g.title}</h4>
-                        <p style="color:var(--color-text-secondary);font-size:14px;margin-bottom:12px;">${g.description || "Sin descripción"}</p>
-                        <p style="color:var(--color-info);font-weight:600;margin-bottom:12px;">👥 ${entryCount} participante(s)</p>
-                        <button class="btn btn-danger" id="giveawayPickBtn" style="width:100%;">🎲 Elegir Ganador Aleatorio</button>
+                        <h4 style="color:var(--color-secondary);margin-bottom:8px;">${escapeHtml(g.title)}</h4>
+                        <p style="color:var(--color-text-secondary);font-size:14px;margin-bottom:12px;">${escapeHtml(g.description || "Sin descripción")}</p>
+                        <p style="color:var(--color-info);font-weight:600;margin-bottom:12px;">👥 ${activeData.participant_count} participante(s)</p>
+                        <button class="btn btn-danger" id="giveawayPickBtn" ${activeData.participant_count ? "" : "disabled"} style="width:100%;">🎲 Elegir Ganador Aleatorio</button>
                     </div>
                 </div>
             `;
@@ -960,8 +925,8 @@ const MangoHub = (function () {
             html += `<ul style="list-style:none;padding:0;">`;
             pastWinners.forEach(w => {
                 html += `<li style="padding:8px 0;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;">
-                    <span>🏆 <strong>${w.winner_name || "Anónimo"}</strong></span>
-                    <span style="color:var(--color-text-muted);font-size:12px;">${w.title || "Sorteo"} • ${formatDate(w.created_at)}</span>
+                    <span>🏆 <strong>${escapeHtml(w.winner_name || "Anónimo")}</strong></span>
+                    <span style="color:var(--color-text-muted);font-size:12px;">${escapeHtml(w.title || "Sorteo")} • ${formatDate(w.created_at)}</span>
                 </li>`;
             });
             html += `</ul>`;
@@ -1003,14 +968,18 @@ const MangoHub = (function () {
 
         const pickBtn = document.getElementById("giveawayPickBtn");
         if (pickBtn) {
-            pickBtn.onclick = pickWinner;
+            pickBtn.onclick = () => pickWinner(activeData.giveaway.id);
         }
     }
 
-    async function pickWinner() {
+    async function pickWinner(id) {
         if (!confirm("¿Estás seguro de elegir un ganador aleatorio? Esta acción no se puede deshacer.")) return;
         try {
-            const res = await fetch("/api/giveaways/pick-winner", { method: "POST" });
+            const res = await fetch("/api/giveaways/pick-winner", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ giveaway_id: id })
+            });
             const result = await res.json();
             if (result.success) {
                 Components.Modal({
@@ -1018,7 +987,7 @@ const MangoHub = (function () {
                     content: `<div style="text-align:center;padding:20px;">
                         <div style="font-size:48px;margin-bottom:15px;">🎁</div>
                         <p style="font-size:20px;margin-bottom:10px;">El ganador es:</p>
-                        <p style="font-size:28px;font-weight:bold;color:var(--color-secondary);margin-bottom:15px;">${result.winner_name}</p>
+                        <p style="font-size:28px;font-weight:bold;color:var(--color-secondary);margin-bottom:15px;">${escapeHtml(result.winner_name)}</p>
                         <p style="color:var(--color-text-secondary);">¡Felicidades! El sorteo ha sido completado.</p>
                     </div>`,
                     onClose: () => renderGiveawayManager()

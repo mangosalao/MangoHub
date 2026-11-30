@@ -17,9 +17,9 @@ const ROLE_HIERARCHY = Object.freeze({
 const PERMISSIONS = Object.freeze({
     // Módulos a los que cada rol puede acceder
     modules: {
-        [ROLES.FOLLOWER]: ["profile", "mango-voice", "donations", "discord", "guild"],
-        [ROLES.SUBSCRIBER]: ["profile", "mango-voice", "donations", "discord", "guild"],
-        [ROLES.STREAMER]: ["profile", "mango-voice", "donations", "discord", "guild", "streamer-panel"]
+        [ROLES.FOLLOWER]: ["profile", "mango-voice", "donations", "discord"],
+        [ROLES.SUBSCRIBER]: ["profile", "mango-voice", "donations", "discord"],
+        [ROLES.STREAMER]: ["profile", "mango-voice", "donations", "discord", "streamer-panel"]
     },
     // Límites de Mango Voice por día (valores por defecto)
     voiceDailyLimit: {
@@ -38,11 +38,6 @@ const PERMISSIONS = Object.freeze({
         [ROLES.SUBSCRIBER]: true,
         [ROLES.STREAMER]: true
     },
-    canRequestGuild: {
-        [ROLES.FOLLOWER]: true,
-        [ROLES.SUBSCRIBER]: true,
-        [ROLES.STREAMER]: true
-    },
     canContactStreamer: {
         [ROLES.FOLLOWER]: false,
         [ROLES.SUBSCRIBER]: true,
@@ -54,11 +49,6 @@ const PERMISSIONS = Object.freeze({
         [ROLES.STREAMER]: true
     },
     canManageUsers: {
-        [ROLES.FOLLOWER]: false,
-        [ROLES.SUBSCRIBER]: false,
-        [ROLES.STREAMER]: true
-    },
-    canManageGuild: {
         [ROLES.FOLLOWER]: false,
         [ROLES.SUBSCRIBER]: false,
         [ROLES.STREAMER]: true

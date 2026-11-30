@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chatbot · MangoHub</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main style="max-width:760px;margin:32px auto;padding:16px">
+    <a href="/#streamer-panel">Volver al panel streamer</a>
+    <h1>Comandos del chatbot</h1>
+    <p id="connection" role="status"></p>
+    <form id="commandForm">
+        <div class="form-group">
+            <label for="commandName">Comando</label>
+            <input class="input" id="commandName" required maxlength="25" placeholder="!reglas">
+        </div>
+        <div class="form-group">
+            <label for="commandReply">Respuesta</label>
+            <input class="input" id="commandReply" required maxlength="400">
+        </div>
+        <button class="btn btn-primary" type="submit">Guardar comando</button>
+    </form>
+    <p id="feedback" role="status"></p>
+    <h2>Comandos guardados</h2>
+    <ul id="commands"></ul>
+</main>
+<script src="/admin/chatbot.js" defer></script>
+</body>
+</html>

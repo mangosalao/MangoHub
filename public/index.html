@@ -43,6 +43,7 @@
         </div>
 
         <nav class="sidebar-nav">
+            <a href="/mi-canal" class="nav-link">Mi canal de Twitch</a>
             <a href="#" class="nav-link" data-module="dashboard">
                 <span class="nav-icon">🏠</span> Dashboard
             </a>
@@ -58,9 +59,6 @@
             <a href="#" class="nav-link" data-module="discord">
                 <span class="nav-icon">💬</span> Discord
             </a>
-            <a href="#" class="nav-link" data-module="guild">
-                <span class="nav-icon">⚔️</span> Gremio
-            </a>
             <a href="#" class="nav-link" data-module="settings" data-required-role="STREAMER">
                 <span class="nav-icon">🛠</span> Configuración
             </a>
@@ -70,7 +68,7 @@
         </nav>
 
         <div class="sidebar-footer">
-            <a href="/auth/logout" class="sidebar-logout">🚪 Cerrar sesión</a>
+            <form method="post" action="/auth/logout"><button type="submit" class="sidebar-logout">🚪 Cerrar sesión</button></form>
         </div>
     </aside>
 

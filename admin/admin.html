@@ -181,8 +181,8 @@ async function loadSettings() {
 const res = await fetch("/api/voice/settings");
 const data = await res.json();
 
-slider.value = data.volume || 1;
-volumeValue.textContent = data.volume || 1;
+slider.value = data.volume ?? 1;
+volumeValue.textContent = data.volume ?? 1;
 }
 
 slider.addEventListener("input", async () => {
@@ -220,16 +220,18 @@ const row = document.createElement("tr");
 
 row.innerHTML = `
 <td>${a.id}</td>
-<td>${a.username}</td>
+<td></td>
 <td>${a.status}</td>
 <td>
-<audio controls src="/uploads/${a.filename}"></audio>
+<audio controls></audio>
 </td>
 <td>
 <button onclick="deleteAudio(${a.id})">❌</button>
 </td>
 `;
 
+row.cells[1].textContent = a.username;
+row.querySelector("audio").src = "/uploads/" + encodeURIComponent(a.filename);
 table.appendChild(row);
 
 });

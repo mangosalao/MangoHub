@@ -1,68 +1,53 @@
 const express = require("express");
 const path = require("path");
-const multer = require("multer");
 const fs = require("fs");
+const { createAudioUpload, isWebm } = require("../../services/audioUpload");
+const matchesServiceToken = require("../../shared/serviceToken");
 const db = require("../../database");
-const { ensureAuthenticated } = require("../auth/auth");
+const { ensureAuthenticated, requireStreamer } = require("../auth/auth");
 const SettingsService = require("../../services/settingsService");
 const logger = require("../../services/logger");
 
+const { getVoiceDailyLimitFromSettings } = require("../../shared/roles");
 const router = express.Router();
 
 // Usamos process.cwd() para apuntar directamente a la raíz del proyecto
 const uploadDir = path.join(process.cwd(), 'uploads');
 
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
+const upload = createAudioUpload(uploadDir);
+
+function requirePlaybackControl(req, res, next) {
+    if (matchesServiceToken(process.env.OBS_CONTROL_TOKEN, req.get("X-OBS-Token"))) return next();
+    requireStreamer(req, res, next);
 }
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, uploadDir),
-    filename: (req, file, cb) => cb(null, Date.now() + ".webm")
-});
-
-const upload = multer({ storage });
 
 // Variable para el audio actual
 let currentAudio = null;
 
 // Configurar Socket.IO
-function configureVoiceSocket(io) {
+let io;
+
+function configureVoiceSocket(server) {
+    io = server;
     io.on("connection", (socket) => {
-        socket.on("audio-started", async (audio) => {
-            let isAnonymous = false;
-            if (audio && audio.id) {
-                await new Promise((resolve) => {
-                    db.get(`SELECT is_anonymous FROM audios WHERE id=?`, [audio.id], (err, row) => {
-                        if (!err && row) isAnonymous = !!row.is_anonymous;
-                        resolve();
-                    });
+        if (!matchesServiceToken(process.env.OBS_CONTROL_TOKEN, socket.handshake.auth.token)) return;
+
+        socket.on("audio-started", (audio) => {
+            if (!Number.isSafeInteger(audio?.id)) return;
+            db.get("SELECT id, username, filename, is_anonymous FROM audios WHERE id = ? AND status = 'pending'",
+                [audio.id], (err, row) => {
+                    if (err || !row) return;
+                    const name = row.is_anonymous ? "Anónimo" : row.username;
+                    currentAudio = { ...row, username: name, display_name: name };
+                    io.emit("current-audio", currentAudio);
                 });
-            }
-            const socketData = {
-                ...audio,
-                username: isAnonymous ? "Anónimo" : (audio && audio.username),
-                display_name: isAnonymous ? "Anónimo" : (audio && audio.display_name),
-                is_anonymous: isAnonymous
-            };
-            currentAudio = socketData;
-            io.emit("current-audio", currentAudio);
         });
 
         socket.on("audio-ended", () => {
             currentAudio = null;
             io.emit("current-audio", null);
         });
-
-        socket.on("skip-audio", () => {
-            io.emit("force-stop");
-        });
     });
-}
-
-// Emitir actualización de la cola
-function emitQueueUpdate(io) {
-    io.emit("queue-updated");
 }
 
 // Emitir actualización de configuración
@@ -77,104 +62,54 @@ async function emitSettingsUpdate(io) {
     }
 }
 
-// Obtener límite diario desde configuración
-async function getDailyLimitFromSettings(role) {
-    const followersLimit = await SettingsService.get("MANGO_VOICE_DAILY_LIMIT_FOLLOWER");
-    const subscribersLimit = await SettingsService.get("MANGO_VOICE_DAILY_LIMIT_SUBSCRIBER");
-
-    if (role === "SUBSCRIBER") {
-        const limit = parseInt(subscribersLimit, 10);
-        return limit === -1 ? Infinity : limit;
-    }
-
-    // FOLLOWER o cualquier otro rol
-    return parseInt(followersLimit, 10) || 1;
-}
-
-// Verificar límite diario de Mango Voice
-async function checkDailyLimit(req) {
-    return new Promise((resolve, reject) => {
-        const twitchId = req.user.twitch_id;
-        const today = new Date().toISOString().split("T")[0];
-
-        db.get(`SELECT role FROM users WHERE twitch_id = ?`, [twitchId], async (err, user) => {
-            if (err || !user) {
-                resolve({ allowed: false, reason: "Usuario no encontrado" });
-                return;
-            }
-
-            const limit = await getDailyLimitFromSettings(user.role);
-
-            // Si es ilimitado, permitir
-            if (limit === Infinity) {
-                resolve({ allowed: true });
-                return;
-            }
-
-            // Verificar conteo del día
-            db.get(`SELECT count FROM daily_voice_limits WHERE twitch_id = ? AND date = ?`, [twitchId, today], (err, row) => {
-                if (err) {
-                    resolve({ allowed: false, reason: "Error al verificar límite" });
-                    return;
-                }
-
-                const currentCount = row ? row.count : 0;
-                if (currentCount >= limit) {
-                    resolve({ allowed: false, reason: `Límite diario alcanzado (${limit} por día)` });
-                } else {
-                    resolve({ allowed: true });
-                }
-            });
-        });
-    });
-}
-
-// Incrementar contador diario
-function incrementDailyCount(twitchId) {
-    const today = new Date().toISOString().split("T")[0];
-    db.run(`
-        INSERT INTO daily_voice_limits (twitch_id, date, count)
-        VALUES (?, ?, 1)
-        ON CONFLICT(twitch_id, date) DO UPDATE SET count = count + 1
-    `, [twitchId, today]);
-}
-
 // ─── Rutas ───
 
 // Subir audio (Mango Voice)
 router.post("/upload", ensureAuthenticated, upload.single("audio"), async (req, res) => {
-    const username = req.body.username;
+    if (!req.file) return res.status(400).json({ error: "Falta el archivo de audio" });
+    const username = req.user.display_name || req.user.login;
     const isAnonymous = req.body.isAnonymous === "true" || req.body.isAnonymous === true || req.body.is_anonymous === "1" || req.body.is_anonymous === 1;
     const filename = req.file.filename;
 
-    // Verificar límite diario
-    const limitCheck = await checkDailyLimit(req);
-    if (!limitCheck.allowed) {
-        const filePath = path.join(__dirname, "../../uploads", filename);
-        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-        return res.status(429).json({ success: false, error: limitCheck.reason });
+    try {
+        if (!(await isWebm(req.file.path))) {
+            await fs.promises.rm(req.file.path, { force: true });
+            return res.status(415).json({ error: "Formato de audio inválido" });
+        }
+
+        const { twitch_id: twitchId, role } = req.user;
+        const limit = await getVoiceDailyLimitFromSettings(role);
+        const id = await new Promise((resolve, reject) => {
+            db.run(`
+                INSERT INTO audios (username, filename, is_anonymous, owner_twitch_id)
+                SELECT ?, ?, ?, ?
+                WHERE ? IS NULL OR COALESCE((
+                    SELECT count FROM daily_voice_limits WHERE twitch_id = ? AND date = date('now')
+                ), 0) < ?
+            `, [isAnonymous ? "Anónimo" : username, filename, Number(isAnonymous), twitchId,
+                Number.isFinite(limit) ? limit : null, twitchId, Number.isFinite(limit) ? limit : null], function (err) {
+                if (err) return reject(err);
+                resolve(this.changes ? this.lastID : null);
+            });
+        });
+        if (id === null) {
+            await fs.promises.rm(req.file.path, { force: true });
+            return res.status(429).json({ error: `Límite diario alcanzado (${limit} por día)` });
+        }
+        io?.emit("queue-updated");
+        res.json({ success: true, id, isAnonymous });
+    } catch (err) {
+        await fs.promises.rm(req.file.path, { force: true }).catch((cleanupError) => {
+            logger.error("VOICE", cleanupError.message);
+        });
+        throw err;
     }
-
-    // REGLA BASTIÓN: Si es anónimo, guardar "Anónimo" directamente en la BD
-    const displayNameToSave = isAnonymous ? "Anónimo" : username;
-    const isAnonymousBit = isAnonymous ? 1 : 0;
-
-    db.run(`
-        INSERT INTO audios (username, filename, is_anonymous)
-        VALUES (?, ?, ?)
-    `, [displayNameToSave, filename, isAnonymousBit], function (err) {
-        if (err) return res.status(500).json({ success: false });
-
-        incrementDailyCount(req.user.twitch_id);
-
-        res.json({ success: true, id: this.lastID, isAnonymous });
-    });
 });
 
 // Obtener cola de audios pendientes
 router.get("/queue", (req, res) => {
     db.all(`
-        SELECT * FROM audios
+        SELECT id, username, filename, status, is_anonymous, created_at FROM audios
         WHERE status='pending'
         ORDER BY id ASC
     `, [], (err, rows) => {
@@ -191,7 +126,7 @@ router.get("/queue", (req, res) => {
 // Obtener siguiente audio
 router.get("/next-audio", (req, res) => {
     db.get(`
-        SELECT * FROM audios
+        SELECT id, username, filename, status, is_anonymous, created_at FROM audios
         WHERE status='pending'
         ORDER BY id ASC
         LIMIT 1
@@ -220,46 +155,46 @@ router.get("/current-audio", (req, res) => {
 });
 
 // Marcar audio como reproducido
-router.post("/mark-played/:id", (req, res) => {
+router.post("/mark-played/:id", requirePlaybackControl, (req, res) => {
     db.run(`
         UPDATE audios SET status='played'
-        WHERE id=?
-    `, [req.params.id], (err) => {
+        WHERE id=? AND status='pending'
+    `, [req.params.id], function (err) {
         if (err) return res.status(500).json({ success: false });
-        try { io.emit("voice:status-changed", { id: req.params.id, status: "played" }); } catch (e) {}
+        if (!this.changes) return res.status(404).json({ success: false });
+        io?.emit("voice:status-changed", { id: req.params.id, status: "played" });
+        io?.emit("queue-updated");
         res.json({ success: true });
     });
 });
 
 // Eliminar audio (marcar como rechazado)
-router.delete("/delete-audio/:id", (req, res) => {
-    db.get(`SELECT * FROM audios WHERE id=?`, [req.params.id], (err, row) => {
-        if (!row) return res.status(404).json({ success: false });
-
-        const filePath = path.join(__dirname, "../../uploads", row.filename);
-        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-
-        db.run(`UPDATE audios SET status='rejected' WHERE id=?`, [req.params.id], () => {
-            try { io.emit("voice:status-changed", { id: req.params.id, status: "rejected" }); } catch (e) {}
+router.delete("/delete-audio/:id", requireStreamer, (req, res, next) => {
+    db.run("UPDATE audios SET status='rejected' WHERE id=? AND status!='rejected'",
+        [req.params.id], function (err) {
+            if (err) return next(err);
+            if (!this.changes) return res.status(404).json({ success: false });
+            io?.emit("voice:status-changed", { id: req.params.id, status: "rejected" });
+            io?.emit("queue-updated");
             res.json({ success: true });
         });
-    });
 });
 
 // Obtener configuración
 router.get("/settings", async (req, res) => {
-    try {
-        const allSettings = await SettingsService.getAll();
-        res.json(allSettings);
-    } catch (err) {
-        res.json({});
-    }
+    res.json({ volume: Number(await SettingsService.get("volume") ?? 1) });
 });
 
 // Actualizar volumen
-router.post("/set-volume", express.json(), async (req, res) => {
-    const volume = req.body.volume;
-    await SettingsService.set("volume", volume);
+router.post("/set-volume", requireStreamer, async (req, res) => {
+    const rawVolume = req.body?.volume;
+    const volume = Number(rawVolume);
+    if ((typeof rawVolume !== "number" && (typeof rawVolume !== "string" || !rawVolume.trim())) ||
+        !Number.isFinite(volume) || volume < 0 || volume > 1) {
+        return res.status(400).json({ error: "El volumen debe estar entre 0 y 1" });
+    }
+    await SettingsService.set("volume", String(volume));
+    await emitSettingsUpdate(io);
     res.json({ success: true });
 });
 
@@ -278,41 +213,30 @@ router.get("/stats", (req, res) => {
 });
 
 // Obtener límite diario del usuario autenticado
-router.get("/my-limit", ensureAuthenticated, async (req, res) => {
+router.get("/my-limit", ensureAuthenticated, async (req, res, next) => {
     const twitchId = req.user.twitch_id;
     const today = new Date().toISOString().split("T")[0];
 
-    db.get(`SELECT role FROM users WHERE twitch_id = ?`, [twitchId], async (err, user) => {
-        if (err || !user) {
-            return res.json({ limit: 1, used: 0, remaining: 1 });
-        }
-
-        const limit = await getDailyLimitFromSettings(user.role);
-
-        if (limit === Infinity) {
-            return res.json({ limit: "ilimitado", used: 0, remaining: "ilimitado" });
-        }
-
-        db.get(`SELECT count FROM daily_voice_limits WHERE twitch_id = ? AND date = ?`, [twitchId, today], (err, row) => {
-            if (err) {
-                logger.error("VOICE", "Error en my-limit: " + err.message);
-                return res.json({ limit: 1, used: 0, remaining: 1 });
-            }
-            const used = row ? row.count : 0;
+    const limit = await getVoiceDailyLimitFromSettings(req.user.role);
+    if (limit === Infinity) {
+        return res.json({ limit: "ilimitado", used: 0, remaining: "ilimitado" });
+    }
+    db.get("SELECT count FROM daily_voice_limits WHERE twitch_id = ? AND date = ?", [twitchId, today],
+        (err, row) => {
+            if (err) return next(err);
+            const used = row?.count || 0;
             res.json({ limit, used, remaining: Math.max(0, limit - used) });
         });
-    });
 });
 
 // Obtener historial de audios del usuario autenticado
 router.get("/my-audios", ensureAuthenticated, (req, res) => {
-    const username = req.user.display_name || req.user.login;
     db.all(`
         SELECT id, username, filename, status, is_anonymous, created_at
         FROM audios
-        WHERE username = ?
+        WHERE owner_twitch_id = ?
         ORDER BY id DESC
-    `, [username], (err, rows) => {
+    `, [req.user.twitch_id], (err, rows) => {
         if (err) {
             logger.error("VOICE", "Error en my-audios: " + err.message);
             return res.status(500).json({ error: "Error al obtener historial" });
@@ -321,4 +245,4 @@ router.get("/my-audios", ensureAuthenticated, (req, res) => {
     });
 });
 
-module.exports = { router, configureVoiceSocket, emitQueueUpdate, emitSettingsUpdate };
+module.exports = { router, configureVoiceSocket };
