@@ -161,6 +161,12 @@ function requireRole(...roles) {
 // ─── Rutas ───
 
 router.get("/twitch", (req, res, next) => {
+    const channel = req.query.canal;
+    if (typeof channel === "string" && /^\d{1,24}$/.test(channel)) {
+        req.session.returnToChannel = "/canal/" + channel;
+    } else if (req.session.returnToChannel) {
+        delete req.session.returnToChannel;
+    }
     logger.info("AUTH", "Inicio /auth/twitch");
     next();
 }, passport.authenticate("twitch"));
@@ -168,17 +174,16 @@ router.get("/twitch", (req, res, next) => {
 router.get(
     "/twitch/callback",
     (req, res, next) => {
+        res.locals.returnToChannel = req.session.returnToChannel;
+        delete req.session.returnToChannel;
         logger.info("AUTH", "Inicio /auth/twitch/callback");
         next();
     },
     passport.authenticate("twitch", { failureRedirect: "/" }),
-    (req, res) => {
-        logger.info("AUTH", "Callback Twitch exitoso, usuario autenticado, redirigiendo a /");
+    (req, res, next) => {
         req.session.save((err) => {
-            if (err) {
-                logger.error("AUTH", "Error guardando sesión: " + err.message);
-            }
-            res.redirect("/");
+            if (err) return next(err);
+            res.redirect(res.locals.returnToChannel || "/mi-canal");
         });
     }
 );

@@ -25,6 +25,28 @@ db.serialize(() => {
         )
     `);
 
+    db.run(`
+        CREATE TABLE IF NOT EXISTS streamer_channels (
+            twitch_id TEXT PRIMARY KEY NOT NULL REFERENCES users(twitch_id),
+            paypal_email TEXT NOT NULL DEFAULT '',
+            paypal_handle TEXT NOT NULL DEFAULT '',
+            currency TEXT NOT NULL DEFAULT ''
+        )
+    `);
+
+    db.run(`
+        CREATE TABLE IF NOT EXISTS streamer_audio (
+            id INTEGER PRIMARY KEY,
+            channel_id TEXT NOT NULL REFERENCES streamer_channels(twitch_id),
+            sender_id TEXT NOT NULL REFERENCES users(twitch_id),
+            sender_name TEXT NOT NULL,
+            filename TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            submitted_date TEXT NOT NULL DEFAULT (date('now')),
+            UNIQUE(channel_id, sender_id, submitted_date)
+        )
+    `);
+
     // Tabla de configuración global
     db.run(`
         CREATE TABLE IF NOT EXISTS settings (

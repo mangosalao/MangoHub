@@ -60,6 +60,21 @@ test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (
         const tls = require("node:tls");
         const { EventEmitter } = require("node:events");
         const fs = require("node:fs");
+        const fetchNetwork = global.fetch;
+        global.fetch = (request, options) => {
+            const url = new URL(request);
+            if (url.hostname === "id.twitch.tv" && url.pathname === "/oauth2/token") {
+                return Promise.resolve(Response.json({ access_token: "test-token", expires_in: 3600 }));
+            }
+            if (url.hostname === "api.twitch.tv" && url.pathname === "/helix/streams") {
+                const data = url.searchParams.get("user_id") === "123" ? [{
+                    title: "Directo de prueba", viewer_count: 42, game_name: "Música",
+                    started_at: "2026-01-01T20:00:00Z"
+                }] : [];
+                return Promise.resolve(Response.json({ data }));
+            }
+            return fetchNetwork(request, options);
+        };
         tls.connect = () => {
             const socket = new EventEmitter();
             socket.writable = true;
@@ -250,6 +265,64 @@ test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (
         });
         assert.equal((await request(route + "/!reglas", { method: "DELETE", headers: { cookie } })).status, 204);
         assert.deepEqual((await (await request(route, { headers: { cookie } })).json()).commands, []);
+    });
+
+    await t.test("cada cuenta de Twitch administra su canal y sus audios privados", async () => {
+        const sid2 = "other-channel-session";
+        await run(db, "INSERT INTO users (twitch_id, login, role) VALUES ('456', 'otro', 'FOLLOWER')");
+        await run(db, "INSERT INTO http_sessions VALUES (?, ?, ?)", [sid2, JSON.stringify({
+            cookie: { expires: new Date(expires), originalMaxAge: 3600000 },
+            passport: { user: "456" }
+        }), expires]);
+        const other = signedSession(sid2);
+
+        assert.equal((await request("/mi-canal")).headers.get("location"), "/auth/twitch");
+        assert.match(await (await request("/mi-canal", { headers: { cookie: other } })).text(), /Audios recibidos/);
+        assert.equal((await request("/api/channels/mine")).status, 401);
+        assert.equal((await request("/api/channels/public/123")).status, 404);
+        const update = (session, settings) => request("/api/channels/mine", {
+            method: "PUT", headers: { cookie: session, "Content-Type": "application/json" },
+            body: JSON.stringify(settings)
+        });
+        assert.equal((await update(cookie, { paypal_handle: "../../etc" })).status, 400);
+        assert.equal((await update(cookie, { currency: "XYZ" })).status, 400);
+        assert.equal((await update(cookie, { paypal_email: "private@example.test", paypal_handle: "Mango", currency: "clp" })).status, 200);
+        assert.equal((await update(other, { paypal_email: "other@example.test", currency: "EUR", twitch_id: "123" })).status, 200);
+        const ownerSettings = await (await request("/api/channels/mine", { headers: { cookie } })).json();
+        assert.equal(ownerSettings.paypal_email, "private@example.test");
+        assert.equal(ownerSettings.public_path, "/canal/123");
+        assert.deepEqual(await (await request("/api/channels/public/123")).json(), {
+            login: "tester", display_name: "tester", paypal_url: "https://www.paypal.me/Mango", currency: "CLP"
+        });
+        assert.deepEqual(await (await request("/api/channels/public/456")).json(), {
+            login: "otro", display_name: "otro", paypal_url: null, currency: ""
+        });
+        assert.match(await (await request("/canal/123")).text(), /Donar con PayPal/);
+        assert.equal((await (await request("/api/channels/mine/live", { headers: { cookie } })).json()).viewers, 42);
+        assert.deepEqual(await (await request("/api/channels/mine/live", { headers: { cookie: other } })).json(), { live: false });
+
+        const upload = (id, session = other) => {
+            const body = new FormData();
+            body.append("audio", new Blob([Uint8Array.from([26, 69, 223, 163])], { type: "audio/webm" }), "voice.webm");
+            return request(`/api/channels/public/${id}/audio`, { method: "POST", headers: { cookie: session }, body });
+        };
+        assert.equal((await upload("999")).status, 404);
+        assert.equal((await upload("123", "")).status, 401);
+        const uploads = await Promise.all([upload("123"), upload("123")]);
+        assert.deepEqual(uploads.map(response => response.status).sort(), [201, 429]);
+        assert.equal((await upload("456")).status, 201, "la cuota se calcula por canal");
+        const inbox = async (session) => (await request("/api/channels/mine/audio", { headers: { cookie: session } })).json();
+        const first = await inbox(cookie);
+        const second = await inbox(other);
+        assert.equal(first.length, 1);
+        assert.equal(second.length, 1);
+        assert.notEqual(first[0].id, second[0].id);
+        assert.equal(first[0].sender_name, "otro");
+        const fileUrl = `/api/channels/mine/audio/${first[0].id}`;
+        assert.equal((await request(fileUrl)).status, 401);
+        assert.equal((await request(fileUrl, { headers: { cookie: other } })).status, 404);
+        assert.equal((await request(fileUrl, { headers: { cookie } })).headers.get("content-type"), "audio/webm");
+        assert.equal((await fs.readdir(path.join(dir, "channel-audio"))).length, 2);
     });
 
     await t.test("cerrar sesión invalida la cookie anterior", async () => {

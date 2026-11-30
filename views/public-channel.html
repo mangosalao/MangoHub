@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Canal · MangoHub</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/channels.css">
+</head>
+<body>
+<main class="channel-shell channel-public">
+    <header class="channel-header"><a href="/">MangoHub</a></header>
+    <p id="channel-status" role="status">Cargando canal…</p>
+    <section id="public-channel" class="channel-card" hidden>
+        <h1 id="channel-name"></h1>
+        <a id="twitch-link" target="_blank" rel="noopener">Ver en Twitch</a>
+        <section class="channel-card">
+            <h2>Enviar un audio</h2>
+            <p id="audio-prompt"><a id="audio-login">Iniciar sesión con Twitch</a></p>
+            <form id="audio-form" hidden>
+                <div class="form-group">
+                    <label for="audio-file">Archivo WebM de hasta 5 MB</label>
+                    <input id="audio-file" type="file" accept="audio/webm,.webm" required>
+                </div>
+                <button class="btn btn-primary" id="send-audio" type="submit">Enviar audio</button>
+            </form>
+            <p id="audio-status" role="status"></p>
+        </section>
+        <div id="donate" hidden>
+            <p id="currency"></p>
+            <a id="paypal-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer">Donar con PayPal</a>
+        </div>
+    </section>
+</main>
+<script src="/public-channel.js" defer></script>
+</body>
+</html>

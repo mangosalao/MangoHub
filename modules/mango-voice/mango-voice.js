@@ -1,8 +1,7 @@
 const express = require("express");
 const path = require("path");
-const multer = require("multer");
 const fs = require("fs");
-const { randomUUID } = require("node:crypto");
+const { createAudioUpload, isWebm } = require("../../services/audioUpload");
 const matchesServiceToken = require("../../shared/serviceToken");
 const db = require("../../database");
 const { ensureAuthenticated, requireStreamer } = require("../auth/auth");
@@ -15,23 +14,7 @@ const router = express.Router();
 // Usamos process.cwd() para apuntar directamente a la raíz del proyecto
 const uploadDir = path.join(process.cwd(), 'uploads');
 
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, uploadDir),
-    filename: (req, file, cb) => cb(null, randomUUID() + ".webm")
-});
-
-const upload = multer({
-    storage,
-    limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 3, fieldSize: 1024 },
-    fileFilter(req, file, callback) {
-        if (file.mimetype === "audio/webm") return callback(null, true);
-        callback(Object.assign(new Error("Formato de audio inválido"), { code: "UNSUPPORTED_AUDIO" }));
-    }
-});
+const upload = createAudioUpload(uploadDir);
 
 function requirePlaybackControl(req, res, next) {
     if (matchesServiceToken(process.env.OBS_CONTROL_TOKEN, req.get("X-OBS-Token"))) return next();
@@ -89,14 +72,7 @@ router.post("/upload", ensureAuthenticated, upload.single("audio"), async (req, 
     const filename = req.file.filename;
 
     try {
-        const file = await fs.promises.open(req.file.path, "r");
-        const header = Buffer.alloc(4);
-        try {
-            await file.read(header, 0, header.length, 0);
-        } finally {
-            await file.close();
-        }
-        if (!header.equals(Buffer.from("1a45dfa3", "hex"))) {
+        if (!(await isWebm(req.file.path))) {
             await fs.promises.rm(req.file.path, { force: true });
             return res.status(415).json({ error: "Formato de audio inválido" });
         }

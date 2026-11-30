@@ -67,7 +67,7 @@ const MangoHub = (function () {
 
         window.addEventListener("popstate", handleNavigation);
 
-        document.querySelectorAll(".nav-link").forEach(link => {
+        document.querySelectorAll(".nav-link[data-module]").forEach(link => {
             link.addEventListener("click", function (e) {
                 e.preventDefault();
                 navigateTo(this.dataset.module);

@@ -1,0 +1,49 @@
+[hidden] { display: none !important; }
+
+.channel-shell {
+    width: min(920px, calc(100% - 32px));
+    margin: clamp(24px, 7vw, 72px) auto;
+}
+
+.channel-header, .channel-share {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.channel-header h1 { margin-top: 6px; }
+
+.channel-shell a:not(.btn) { color: #cbb3ff; }
+
+.channel-card {
+    margin-top: 20px;
+    padding: clamp(16px, 4vw, 28px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    background: var(--color-surface);
+}
+
+.channel-card h2 { margin-bottom: 12px; }
+.channel-card p, .channel-card small { color: var(--color-text-secondary); }
+.channel-card small { display: block; margin-top: 5px; }
+.channel-currency { max-width: 14rem; }
+.channel-share { margin-top: 12px; }
+.channel-share a { overflow-wrap: anywhere; }
+.channel-card [role="status"]:not(:empty), #donate { margin-top: 12px; }
+
+.channel-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.channel-metrics dt { color: var(--color-text-secondary); }
+.channel-metrics dd { font-size: 1.2rem; margin-top: 4px; }
+.channel-public { max-width: 620px; }
+
+.channel-inbox { list-style: none; }
+.channel-inbox li { padding: 12px 0; border-top: 1px solid var(--color-border); }
+.channel-inbox audio { display: block; margin-top: 6px; max-width: 100%; }

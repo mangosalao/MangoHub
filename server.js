@@ -18,6 +18,7 @@ const UserService = require("./services/userService");
 
 
 // Módulos
+const channelsModule = require("./modules/channels/channels");
 const authModule = require("./modules/auth/auth");
 const mangoVoice = require("./modules/mango-voice/mango-voice");
 const profileModule = require("./modules/profile/profile");
@@ -76,6 +77,18 @@ app.use(express.json());
 
 // ─── Rutas de autenticación ───
 app.use("/auth", authModule.router);
+app.use("/api/channels", channelsModule);
+
+app.get("/mi-canal", (req, res) => {
+    if (!req.isAuthenticated()) return res.redirect("/auth/twitch");
+    res.set("Cache-Control", "no-store");
+    res.sendFile(path.join(__dirname, "views", "my-channel.html"));
+});
+
+app.get("/canal/:id", (req, res, next) => {
+    if (!/^\d{1,24}$/.test(req.params.id)) return next();
+    res.sendFile(path.join(__dirname, "views", "public-channel.html"));
+});
 
 // ─── GET /api/me - Perfil del usuario autenticado ───
 app.get("/api/me", authModule.ensureAuthenticated, async (req, res) => {

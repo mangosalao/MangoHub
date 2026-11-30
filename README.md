@@ -53,6 +53,16 @@ http://localhost:3000
 
 Usa Node 20 (20.17 o posterior dentro de esa versión) y ejecuta `npm test` para validar cambios. Consulta [la auditoría de fase 1](docs/PHASE-1.md) para configurar HTTPS, OBS y persistencia.
 
+## Canales de la comunidad
+
+Después de iniciar sesión con Twitch, `/mi-canal` abre el dashboard de tu cuenta. Muestra espectadores, categoría e inicio del directo cuando Twitch indica que estás en línea. Guarda los ajustes para publicar la URL estable `/canal/<id-de-twitch>`. Solo el propietario autenticado puede leer o editar la configuración de su cuenta.
+
+Puedes guardar el correo de PayPal de forma privada, una moneda preferida y, si tienes uno, un usuario de PayPal.Me para mostrar un botón de donación. PayPal procesa ese pago fuera de MangoHub y determina la moneda disponible. El botón público no expone el correo ni registra el pago como confirmado en MangoHub.
+
+En tu página pública, los espectadores pueden iniciar sesión con Twitch y subir un archivo WebM de hasta 5 MiB por día UTC. El propietario escucha los últimos 30 audios desde su dashboard. En los respaldos incluye la base de datos y `channel-audio/`. Estos audios son privados y van a la bandeja del canal que recibe el archivo.
+
+Esta entrega mantiene operativa la comunidad existente de xMangoSalao. El historial de audiencia, el overlay por canal y la separación de sorteos, chatbot, alertas y pagos confirmados siguen pendientes.
+
 ## Alertas y sorteos en OBS
 
 Agrega `https://tu-dominio/overlay/alerts.html` como fuente de navegador en OBS. Desde **Panel Streamer → Alertas de OBS** puedes abrir el overlay en otra pestaña y enviar una prueba. El overlay debe estar abierto para recibirla.

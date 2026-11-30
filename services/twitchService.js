@@ -12,6 +12,9 @@ const CLIENT_ID = process.env.TWITCH_CLIENT_ID;
 const CLIENT_SECRET = process.env.TWITCH_CLIENT_SECRET;
 
 let BROADCASTER_ID = null;
+let appToken;
+let appTokenExpiresAt = 0;
+let appTokenRequest;
 
 // ─── Helpers de logging ───
 function logTwitchRequest(endpoint, status, body) {
@@ -45,16 +48,10 @@ async function twitchFetch(path, accessToken) {
     logger.debug("TWITCH", `Client_ID existe: ${!!CLIENT_ID}`);
     logger.debug("TWITCH", `accessToken existe: ${!!accessToken}`);
 
-    const res = await fetch(url, { headers });
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
 
     const status = res.status;
-    let body = null;
-
-    try {
-        body = await res.json();
-    } catch (e) {
-        body = await res.text();
-    }
+    const body = await res.json().catch(() => null);
 
     logTwitchRequest(url, status, body);
 
@@ -97,41 +94,35 @@ const TwitchService = {
      * Obtiene un token de app access para llamadas internas.
      */
     async getAppAccessToken() {
-        try {
-            logger.debug("TWITCH", "Solicitando app access token...");
-            const res = await fetch("https://id.twitch.tv/oauth2/token", {
+        if (Date.now() < appTokenExpiresAt) return appToken;
+        if (!appTokenRequest) {
+            appTokenRequest = fetch("https://id.twitch.tv/oauth2/token", {
                 method: "POST",
-                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                signal: AbortSignal.timeout(8000),
                 body: new URLSearchParams({
                     client_id: CLIENT_ID,
                     client_secret: CLIENT_SECRET,
                     grant_type: "client_credentials"
                 })
-            });
-
-            const status = res.status;
-            let body = null;
-
-            try {
-                body = await res.json();
-            } catch (e) {
-                body = await res.text();
-            }
-
-            logTwitchRequest("/oauth2/token", status, body);
-
-            if (!res.ok) {
-                const err = new Error(`Error al obtener app access token: ${status}`);
-                err.status = status;
-                err.body = body;
-                throw err;
-            }
-
-            return body.access_token;
-        } catch (err) {
-            logTwitchError("getAppAccessToken", err);
-            throw err;
+            }).then(async response => {
+                if (!response.ok) throw new Error(`Twitch rechazó el token de aplicación (${response.status})`);
+                const { access_token, expires_in } = await response.json();
+                if (!access_token) throw new Error("Twitch no devolvió un token de aplicación");
+                appToken = access_token;
+                appTokenExpiresAt = Date.now() + Math.max(0, expires_in - 60) * 1000;
+                return appToken;
+            }).finally(() => { appTokenRequest = undefined; });
         }
+        return appTokenRequest;
+    },
+
+    async getChannelLive(twitchId) {
+        const token = await TwitchService.getAppAccessToken();
+        const { data } = await twitchFetch(`/streams?${new URLSearchParams({ user_id: twitchId })}`, token);
+        const stream = data[0];
+        if (!stream) return { live: false };
+        return { live: true, title: stream.title, category: stream.game_name,
+            viewers: stream.viewer_count, started_at: stream.started_at };
     },
 
     /**

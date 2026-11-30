@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mi canal · MangoHub</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/channels.css">
+</head>
+<body>
+<main class="channel-shell">
+    <header class="channel-header">
+        <div>
+            <a href="/">MangoHub</a>
+            <h1 id="channel-name">Mi canal</h1>
+        </div>
+        <form action="/auth/logout" method="post"><button class="btn" type="submit">Cerrar sesión</button></form>
+    </header>
+    <p id="load-status" role="status">Cargando tu canal de Twitch…</p>
+    <div id="channel-content" hidden>
+        <section class="channel-card">
+            <div class="channel-header">
+                <h2>Directo en Twitch</h2>
+                <button id="refresh-live" class="btn" type="button">Actualizar</button>
+            </div>
+            <p id="live-status" role="status">Consultando Twitch…</p>
+            <dl id="live-details" class="channel-metrics" hidden>
+                <div><dt>Espectadores</dt><dd id="viewer-count"></dd></div>
+                <div><dt>Categoría</dt><dd id="category"></dd></div>
+                <div><dt>Inicio</dt><dd id="started-at"></dd></div>
+            </dl>
+        </section>
+        <section class="channel-card">
+            <h2>Página para tu audiencia</h2>
+            <p id="publication">Tu página se publica cuando guardas los ajustes por primera vez.</p>
+            <p id="share-actions" class="channel-share" hidden>
+                <a id="public-link" target="_blank" rel="noopener"></a>
+                <button id="copy-link" class="btn" type="button">Copiar enlace</button>
+            </p>
+            <p id="share-status" role="status"></p>
+        </section>
+        <section class="channel-card">
+            <div class="channel-header">
+                <h2>Audios recibidos</h2>
+                <button id="refresh-audio" class="btn" type="button">Actualizar</button>
+            </div>
+            <p id="inbox-status" role="status"></p>
+            <ul id="inbox" class="channel-inbox"></ul>
+        </section>
+        <section class="channel-card">
+            <h2>Donaciones</h2>
+            <form id="donation-settings">
+                <div class="form-group">
+                    <label for="paypal-email">Correo de PayPal</label>
+                    <input class="input" id="paypal-email" type="email" maxlength="254" autocomplete="off">
+                    <small>El correo queda en tu configuración privada.</small>
+                </div>
+                <div class="form-group">
+                    <label for="paypal-handle">Usuario de PayPal.Me</label>
+                    <input class="input" id="paypal-handle" maxlength="20" pattern="[A-Za-z0-9]{1,20}" placeholder="Ej. MangoSalao">
+                    <small>Agrega tu usuario de PayPal.Me para activar el enlace de donación en tu página.</small>
+                </div>
+                <div class="form-group">
+                    <label for="currency">Moneda preferida</label>
+                    <input class="input channel-currency" id="currency" maxlength="3" pattern="[A-Za-z]{3}" placeholder="Ej. CLP, USD o EUR">
+                    <small>Esta preferencia aparece en tu página. PayPal muestra las opciones de pago disponibles.</small>
+                </div>
+                <button id="save-channel" class="btn btn-primary" type="submit">Publicar canal</button>
+            </form>
+            <p id="save-status" role="status"></p>
+        </section>
+    </div>
+</main>
+<script src="/my-channel.js" defer></script>
+</body>
+</html>
