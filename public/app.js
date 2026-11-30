@@ -383,7 +383,7 @@ const MangoHub = (function () {
                     const res = await fetch("/api/giveaways/enter", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({})
+                        body: JSON.stringify({ giveaway_id: data.giveaway.id })
                     });
                     const result = await res.json();
                     if (result.success) {
@@ -874,6 +874,13 @@ const MangoHub = (function () {
                         </div>
                     </div>
                     <div style="margin-top:20px;">
+                        <h4>Alertas de OBS</h4>
+                        <a href="/overlay/alerts.html" target="_blank" rel="noopener">Abrir overlay de alertas</a>
+                        <button type="button" class="btn btn-primary" id="testAlertBtn">Enviar alerta de prueba</button>
+                        <p id="testAlertStatus" role="status"></p>
+                    </div>
+                    <div style="margin-top:20px;">
+                        <a href="/admin/chatbot.html" class="btn btn-primary">Gestionar comandos del chatbot</a>
                         <a href="/admin/admin.html" class="btn btn-primary">Abrir Panel Completo →</a>
                     </div>
                 </div>
@@ -901,6 +908,19 @@ const MangoHub = (function () {
             document.getElementById("statGuild").textContent = s.pending_guild_requests || 0;
         } catch (e) {}
 
+        const testAlertButton = document.getElementById("testAlertBtn");
+        const testAlertStatus = document.getElementById("testAlertStatus");
+        testAlertButton.onclick = async () => {
+            testAlertButton.disabled = true;
+            try {
+                const response = await fetch("/api/alerts/test", { method: "POST" });
+                testAlertStatus.textContent = response.ok ? "Alerta enviada al overlay" : "Error al enviar la alerta";
+            } catch {
+                testAlertStatus.textContent = "Error de conexión";
+            } finally {
+                testAlertButton.disabled = false;
+            }
+        };
         renderGiveawayManager();
     }
 
@@ -910,17 +930,10 @@ const MangoHub = (function () {
         if (!container) return;
 
         let activeData = null;
-        let entryCount = 0;
 
         try {
             const res = await fetch("/api/giveaways/active");
             activeData = await res.json();
-        } catch (e) { console.error(e); }
-
-        try {
-            const res2 = await fetch("/api/giveaways/count");
-            const countData = await res2.json();
-            entryCount = countData.count || 0;
         } catch (e) { console.error(e); }
 
         let html = "";
@@ -931,13 +944,13 @@ const MangoHub = (function () {
                 <h5 style="color:var(--color-text-secondary);margin-bottom:10px;">➕ Lanzar Nuevo Sorteo</h5>
                 <div class="form-group">
                     <label for="giveawayTitle">Título del Premio</label>
-                    <input type="text" id="giveawayTitle" class="input" placeholder="Ej: Suscripción de 1 mes">
+                    <input type="text" maxlength="100" id="giveawayTitle" class="input" placeholder="Ej: Suscripción de 1 mes">
                 </div>
                 <div class="form-group">
                     <label for="giveawayDesc">Descripción / Reglas</label>
-                    <textarea id="giveawayDesc" class="textarea" placeholder="Describe el premio y las reglas..."></textarea>
+                    <textarea maxlength="1000" id="giveawayDesc" class="textarea" placeholder="Describe el premio y las reglas..."></textarea>
                 </div>
-                <button class="btn btn-primary" id="giveawayCreateBtn" style="margin-top:10px;">🚀 Lanzar Nuevo Sorteo</button>
+                <button class="btn btn-primary" id="giveawayCreateBtn" ${activeData?.active ? "disabled" : ""} style="margin-top:10px;">🚀 Lanzar Nuevo Sorteo</button>
             </div>
         `;
 
@@ -950,8 +963,8 @@ const MangoHub = (function () {
                     <div style="background:var(--color-background);border-radius:var(--radius-medium);padding:15px;border:1px solid var(--color-border);">
                         <h4 style="color:var(--color-secondary);margin-bottom:8px;">${escapeHtml(g.title)}</h4>
                         <p style="color:var(--color-text-secondary);font-size:14px;margin-bottom:12px;">${escapeHtml(g.description || "Sin descripción")}</p>
-                        <p style="color:var(--color-info);font-weight:600;margin-bottom:12px;">👥 ${entryCount} participante(s)</p>
-                        <button class="btn btn-danger" id="giveawayPickBtn" style="width:100%;">🎲 Elegir Ganador Aleatorio</button>
+                        <p style="color:var(--color-info);font-weight:600;margin-bottom:12px;">👥 ${activeData.participant_count} participante(s)</p>
+                        <button class="btn btn-danger" id="giveawayPickBtn" ${activeData.participant_count ? "" : "disabled"} style="width:100%;">🎲 Elegir Ganador Aleatorio</button>
                     </div>
                 </div>
             `;
@@ -1018,14 +1031,18 @@ const MangoHub = (function () {
 
         const pickBtn = document.getElementById("giveawayPickBtn");
         if (pickBtn) {
-            pickBtn.onclick = pickWinner;
+            pickBtn.onclick = () => pickWinner(activeData.giveaway.id);
         }
     }
 
-    async function pickWinner() {
+    async function pickWinner(id) {
         if (!confirm("¿Estás seguro de elegir un ganador aleatorio? Esta acción no se puede deshacer.")) return;
         try {
-            const res = await fetch("/api/giveaways/pick-winner", { method: "POST" });
+            const res = await fetch("/api/giveaways/pick-winner", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ giveaway_id: id })
+            });
             const result = await res.json();
             if (result.success) {
                 Components.Modal({

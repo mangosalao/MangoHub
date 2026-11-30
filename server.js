@@ -26,6 +26,8 @@ const discordModule = require("./modules/discord/discord");
 const guildModule = require("./modules/guild/guild");
 const streamerPanel = require("./modules/streamer-panel/streamer-panel");
 const settingsModule = require("./modules/settings/settings");
+const chatbotModule = require("./modules/chatbot/chatbot");
+const alertsModule = require("./modules/alerts/alerts");
 const giveawaysModule = require("./modules/giveaways/giveaways");
 
 const logger = require("./services/logger");
@@ -112,6 +114,9 @@ app.use("/api/settings", settingsModule);
 
 // ─── Rutas de sorteos ───
 app.use("/api/giveaways", giveawaysModule);
+app.use("/api/alerts", alertsModule.router);
+app.use("/api/chatbot", chatbotModule.router);
+alertsModule.configureAlerts(app, io);
 
 // ─── SPA: servir index.html para todas las rutas del frontend ───
 app.use((req, res, next) => {
@@ -137,6 +142,7 @@ app.use((err, req, res, next) => {
 
 Promise.all([db.ready, store.ready]).then(() => {
     server.listen(PORT, () => {
+        chatbotModule.startChatbot(app);
         logger.info("SERVER", `Mango Hub iniciado en http://localhost:${server.address().port}`);
     });
 }).catch((err) => {

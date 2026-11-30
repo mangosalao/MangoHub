@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alertas de MangoHub</title>
+<style>
+body { margin: 0; background: transparent; color: #fff; font: 600 22px system-ui, sans-serif; }
+article { box-sizing: border-box; width: min(92vw, 740px); margin: 24px auto; padding: 24px 30px;
+          border: 2px solid #ffba49; border-radius: 18px; background: #221533; text-align: center;
+          overflow-wrap: anywhere; }
+h1 { color: #ffba49; font-size: 1.25em; margin: 0 0 8px; }
+p { margin: 0; }
+</style>
+</head>
+<body>
+<article id="alert" hidden><h1 id="title"></h1><p id="message"></p></article>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const alertBox = document.getElementById("alert");
+const title = document.getElementById("title");
+const message = document.getElementById("message");
+const socket = io({ auth: { overlay: "alerts" } });
+const queue = [];
+let showing = false;
+
+function showNext() {
+    const alert = queue.shift();
+    showing = Boolean(alert);
+    alertBox.hidden = !showing;
+    if (!alert) return;
+    title.textContent = alert.title;
+    message.textContent = alert.message;
+    setTimeout(showNext, 6000);
+}
+
+socket.on("stream-alert", (alert) => {
+    if (queue.length >= 10) return;
+    queue.push(alert);
+    if (!showing) showNext();
+});
+</script>
+</body>
+</html>

@@ -11,6 +11,9 @@ Mango Hub es un sistema modular que integra múltiples servicios para la comunid
 | **Perfil** | Información y estadísticas personales del usuario |
 | **Mango Voice** | Envío de audios al streamer (antes Voice Donations) |
 | **Donaciones** | Sistema de donaciones vía PayPal |
+| **Sorteos** | Inscripción para suscriptores, elección de ganador e historial |
+| **Chatbot** | Comandos de Twitch para un canal, configurables desde el panel |
+| **Alertas** | Overlay de OBS con prueba manual y anuncio de ganadores |
 | **Discord** | Enlace al Discord oficial de la comunidad |
 | **Gremio Mango Born** | Solicitud de ingreso al gremio oficial |
 | **Panel Streamer** | Administración completa del sistema (solo STREAMER) |
@@ -49,6 +52,18 @@ http://localhost:3000
 ```
 
 Usa Node 20 (20.17 o posterior dentro de esa versión) y ejecuta `npm test` para validar cambios. Consulta [la auditoría de fase 1](docs/PHASE-1.md) para configurar HTTPS, OBS y persistencia.
+
+## Alertas y sorteos en OBS
+
+Agrega `https://tu-dominio/overlay/alerts.html` como fuente de navegador en OBS. Desde **Panel Streamer → Alertas de OBS** puedes abrir el overlay en otra pestaña y enviar una prueba. El overlay debe estar abierto para recibirla.
+
+Al elegir un ganador, MangoHub guardará el resultado y mostrará el nombre público y el premio en el overlay. Se permite abrir un sorteo nuevo cuando se haya cerrado el actual. Los sorteos activos preexistentes se atienden del más reciente al más antiguo.
+
+## Chatbot de Twitch
+
+En **Panel Streamer → Gestionar comandos del chatbot** puedes guardar, editar y eliminar respuestas como `!reglas`. Los comandos quedan en SQLite aunque el bot esté desconectado.
+
+Para conectar al bot, configura `TWITCH_BOT_LOGIN` y `TWITCH_BOT_CHANNEL` con los nombres de usuario en minúsculas y `TWITCH_BOT_TOKEN` con un token de usuario de la cuenta del bot que incluya `chat:read` y `chat:edit`. Reinicia MangoHub. El bot se conecta por IRC con TLS al canal configurado y envía como máximo una respuesta cada 3 segundos. Si Twitch rechaza las credenciales, actualiza el token y reinicia. Consulta [IRC de Twitch](https://dev.twitch.tv/docs/chat/irc/) para los permisos y el transporte.
 
 ## 🏗️ Arquitectura
 

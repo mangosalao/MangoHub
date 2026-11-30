@@ -84,6 +84,13 @@ db.serialize(() => {
         )
     `);
 
+    db.run(`
+        CREATE TABLE IF NOT EXISTS chat_commands (
+            name TEXT PRIMARY KEY,
+            reply TEXT NOT NULL
+        )
+    `);
+
     // Tabla de sorteos mensuales
     db.run(`
         CREATE TABLE IF NOT EXISTS giveaways (

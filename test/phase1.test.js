@@ -30,6 +30,7 @@ async function startServer(cwd) {
         cwd,
         env: { ...process.env, SESSION_SECRET: secret, OBS_CONTROL_TOKEN: obsToken,
             DONATIONS_WEBHOOK_TOKEN: webhookToken, TWITCH_CLIENT_ID: "test", TWITCH_CLIENT_SECRET: "test",
+            TWITCH_BOT_LOGIN: "", TWITCH_BOT_TOKEN: "", TWITCH_BOT_CHANNEL: "",
             BASE_URL: "http://localhost:3000", NODE_ENV: "test", PORT: "0", MANGOHUB_DB_PATH: "test.db" }
     });
     const exited = once(server, "exit");
@@ -158,6 +159,75 @@ test("fase 1: HTTP, Socket.IO, SQLite y migración", { timeout: 15000 }, async (
             viewer.close();
             obs.close();
         }
+    });
+
+    await t.test("sorteos simultáneos, participación única, ganador y alertas de OBS", async () => {
+        const post = (route, body, authorized = true) => request(route, {
+            method: "POST",
+            headers: { ...(authorized ? { cookie } : {}), "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+        assert.equal((await post("/api/alerts/test", {}, false)).status, 401);
+        assert.equal((await post("/api/alerts/test", {})).status, 403);
+
+        await run(db, "UPDATE users SET role = 'STREAMER' WHERE twitch_id = '123'");
+        const overlay = io(server.address, { auth: { overlay: "alerts" }, reconnection: false });
+        try {
+            await once(overlay, "connect", { signal: AbortSignal.timeout(2000) });
+            let alert = once(overlay, "stream-alert", { signal: AbortSignal.timeout(2000) });
+            assert.equal((await post("/api/alerts/test", {})).status, 200);
+            assert.equal((await alert)[0].title, "Alerta de prueba");
+
+            const create = () => post("/api/giveaways/create", { title: "Premio de prueba" });
+            const creations = await Promise.all([create(), create()]);
+            assert.deepEqual(creations.map(response => response.status).sort(), [200, 409]);
+            const id = (await creations.find(response => response.ok).json()).id;
+            const entry = () => post("/api/giveaways/enter", { giveaway_id: id });
+            assert.equal((await post("/api/giveaways/enter", { giveaway_id: id + 1 })).status, 404);
+            await run(db, "UPDATE users SET role = 'FOLLOWER' WHERE twitch_id = '123'");
+            assert.equal((await entry()).status, 403);
+            await run(db, "UPDATE users SET role = 'SUBSCRIBER' WHERE twitch_id = '123'");
+            assert.deepEqual((await Promise.all([entry(), entry()])).map(response => response.status), [200, 200]);
+
+            const readActive = async () => (await request("/api/giveaways/active", { headers: { cookie } })).json();
+            const active = await readActive();
+            assert.equal(active.participant_count, 1);
+            assert.equal(active.has_entered, true);
+
+            await run(db, "UPDATE users SET role = 'STREAMER' WHERE twitch_id = '123'");
+            alert = once(overlay, "stream-alert", { signal: AbortSignal.timeout(2000) });
+            const pick = () => post("/api/giveaways/pick-winner", { giveaway_id: id });
+            const draws = await Promise.all([pick(), pick()]);
+            assert.deepEqual(draws.map(response => response.status).sort(), [200, 404]);
+            const published = (await alert)[0];
+            assert.equal(published.title, "Ganador del sorteo");
+            assert.match(published.message, /tester/);
+            const history = await readActive();
+            assert.equal(history.active, false);
+            assert.equal(history.past_winners[0].winner_name, "tester");
+            assert.equal((await entry()).status, 404);
+        } finally {
+            overlay.close();
+        }
+    });
+
+    await t.test("comandos del chatbot autorizados y persistentes", async () => {
+        const route = "/api/chatbot/commands";
+        const command = (reply) => request(route + "/!Reglas", {
+            method: "PUT", headers: { cookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ reply })
+        });
+        assert.equal((await request(route)).status, 401);
+        assert.equal((await command("Una línea\ny otra")).status, 400);
+        assert.equal((await command("Respeta a la comunidad")).status, 200);
+        await server.stop();
+        server = await startServer(dir);
+        const afterRestart = await (await request(route, { headers: { cookie } })).json();
+        assert.deepEqual(afterRestart, {
+            status: "disabled", commands: [{ name: "!reglas", reply: "Respeta a la comunidad" }]
+        });
+        assert.equal((await request(route + "/!reglas", { method: "DELETE", headers: { cookie } })).status, 204);
+        assert.deepEqual((await (await request(route, { headers: { cookie } })).json()).commands, []);
     });
 
     await t.test("cerrar sesión invalida la cookie anterior", async () => {
